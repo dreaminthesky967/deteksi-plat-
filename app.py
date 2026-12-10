@@ -1,7 +1,9 @@
+import atexit
 import base64
 import itertools
-import platform
+import os
 import re
+import tempfile
 import threading
 import time
 from collections import Counter
@@ -38,7 +40,8 @@ OCR_EVERY = 10
 STABLE_VOTES = 5
 IOU_MATCH = 0.20
 MAX_MISSED = 15
-SKIP = {"webcam": 0, "youtube": 2}
+SKIP = {"video": 2}
+VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".m4v", ".wmv"}
 ALLOW = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-. "
 
 FAST_VARIANTS = ["gray", "unsharp", "clahe", "pca"]
@@ -98,12 +101,467 @@ LETTER_CONFUSION = {
     "H": "MN",
 }
 
-PREFIXES = set("""
-A B D E F G H K L M N P R S T W Z
-AA AB AD AE AG BA BB BD BE BG BH BK BL BM BN BP BR
-DA DB DC DD DE DG DH DK DL DM DN DP DR DS DT DW
-EA EB ED KB KH KT KU PA PB PG
-""".split())
+# REFERENSI KODE WILAYAH PLAT NOMOR INDONESIA (TNKB)
+INDONESIA_REGIONS = {
+    # Sumatera
+    "BL": {
+        "kode": "BL", "pulau": "Sumatera", "provinsi": "Aceh",
+        "wilayah": "Provinsi Aceh",
+        "daerah": "Banda Aceh, Sabang, Lhokseumawe, Langsa, Subulussalam, Aceh Besar, Pidie, Bireuen, Aceh Utara, Aceh Barat, Aceh Tengah, Aceh Selatan, dll.",
+        "keterangan": "Kode TNKB resmi untuk seluruh kabupaten dan kota di Provinsi Aceh."
+    },
+    "BB": {
+        "kode": "BB", "pulau": "Sumatera", "provinsi": "Sumatera Utara",
+        "wilayah": "Sumatera Utara (Bagian Barat)",
+        "daerah": "Sibolga, Padang Sidempuan, Gunungsitoli, Tapanuli Utara, Tapanuli Tengah, Tapanuli Selatan, Nias, Mandailing Natal, Humbang Hasundutan, Samosir, Padang Lawas.",
+        "keterangan": "Mencakup kawasan pesisir barat Sumatera Utara, Tapanuli, dan Kepulauan Nias."
+    },
+    "BK": {
+        "kode": "BK", "pulau": "Sumatera", "provinsi": "Sumatera Utara",
+        "wilayah": "Sumatera Utara (Bagian Timur)",
+        "daerah": "Medan, Binjai, Tebing Tinggi, Pematangsiantar, Tanjungbalai, Deli Serdang, Serdang Bedagai, Langkat, Karo, Simalungun, Asahan, Batu Bara, Labuhanbatu.",
+        "keterangan": "Mencakup kawasan pesisir timur Sumatera Utara termasuk Kota Medan dan sekitarnya."
+    },
+    "BA": {
+        "kode": "BA", "pulau": "Sumatera", "provinsi": "Sumatera Barat",
+        "wilayah": "Provinsi Sumatera Barat",
+        "daerah": "Padang, Bukittinggi, Payakumbuh, Pariaman, Padang Panjang, Sawahlunto, Solok, Agam, Tanah Datar, Pesisir Selatan, Pasaman, Kepulauan Mentawai.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Sumatera Barat."
+    },
+    "BM": {
+        "kode": "BM", "pulau": "Sumatera", "provinsi": "Riau",
+        "wilayah": "Provinsi Riau",
+        "daerah": "Pekanbaru, Dumai, Kampar, Bengkalis, Siak, Pelalawan, Indragiri Hulu, Indragiri Hilir, Rokan Hulu, Rokan Hilir, Kuantan Singingi, Kepulauan Meranti.",
+        "keterangan": "Kode TNKB resmi untuk seluruh kabupaten dan kota di Provinsi Riau."
+    },
+    "BH": {
+        "kode": "BH", "pulau": "Sumatera", "provinsi": "Jambi",
+        "wilayah": "Provinsi Jambi",
+        "daerah": "Kota Jambi, Sungai Penuh, Batanghari, Bungo, Kerinci, Merangin, Muaro Jambi, Sarolangun, Tanjung Jabung Barat, Tanjung Jabung Timur, Tebo.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Jambi."
+    },
+    "BD": {
+        "kode": "BD", "pulau": "Sumatera", "provinsi": "Bengkulu",
+        "wilayah": "Provinsi Bengkulu",
+        "daerah": "Kota Bengkulu, Bengkulu Selatan, Bengkulu Tengah, Bengkulu Utara, Kaur, Kepahiang, Lebong, Mukomuko, Rejang Lebong, Seluma.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Bengkulu."
+    },
+    "BP": {
+        "kode": "BP", "pulau": "Sumatera", "provinsi": "Kepulauan Riau",
+        "wilayah": "Provinsi Kepulauan Riau",
+        "daerah": "Batam, Tanjungpinang, Bintan, Karimun, Lingga, Natuna, Kepulauan Anambas.",
+        "keterangan": "Kode TNKB resmi Provinsi Kepulauan Riau (termasuk kawasan FTZ Batam)."
+    },
+    "BG": {
+        "kode": "BG", "pulau": "Sumatera", "provinsi": "Sumatera Selatan",
+        "wilayah": "Provinsi Sumatera Selatan",
+        "daerah": "Palembang, Lubuklinggau, Pagar Alam, Prabumulih, Banyuasin, Muara Enim, Musi Banyuasin, Musi Rawas, Ogan Ilir, OKI, OKU, Lahat, PALI.",
+        "keterangan": "Kode TNKB resmi untuk seluruh kabupaten dan kota di Provinsi Sumatera Selatan."
+    },
+    "BN": {
+        "kode": "BN", "pulau": "Sumatera", "provinsi": "Kepulauan Bangka Belitung",
+        "wilayah": "Kepulauan Bangka Belitung",
+        "daerah": "Pangkalpinang, Bangka, Bangka Barat, Bangka Selatan, Bangka Tengah, Belitung, Belitung Timur.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Kepulauan Bangka Belitung."
+    },
+    "BE": {
+        "kode": "BE", "pulau": "Sumatera", "provinsi": "Lampung",
+        "wilayah": "Provinsi Lampung",
+        "daerah": "Bandar Lampung, Metro, Lampung Selatan, Lampung Tengah, Lampung Utara, Lampung Timur, Lampung Barat, Pesawaran, Pringsewu, Tanggamus, Tulang Bawang, Way Kanan, Mesuji, Pesisir Barat.",
+        "keterangan": "Kode TNKB resmi untuk seluruh kabupaten dan kota di Provinsi Lampung."
+    },
+    # Jawa
+    "A": {
+        "kode": "A", "pulau": "Jawa", "provinsi": "Banten",
+        "wilayah": "Banten (Eks Karesidenan Banten)",
+        "daerah": "Kota Serang, Kab. Serang, Kota Cilegon, Pandeglang, Lebak, sebagian Kab. Tangerang.",
+        "keterangan": "Mencakup wilayah Banten bagian barat dan selatan (eks Karesidenan Banten)."
+    },
+    "B": {
+        "kode": "B", "pulau": "Jawa", "provinsi": "DKI Jakarta, Banten & Jawa Barat",
+        "wilayah": "Jabodetabek (Polda Metro Jaya)",
+        "daerah": "DKI Jakarta (Pusat, Utara, Barat, Selatan, Timur), Kota & Kab. Tangerang, Tangerang Selatan, Kota Depok, Kota & Kab. Bekasi.",
+        "keterangan": "Wilayah hukum Polda Metro Jaya meliputi DKI Jakarta serta kota/kabupaten penyangga."
+    },
+    "D": {
+        "kode": "D", "pulau": "Jawa", "provinsi": "Jawa Barat",
+        "wilayah": "Bandung Raya",
+        "daerah": "Kota Bandung, Kabupaten Bandung, Kabupaten Bandung Barat, Kota Cimahi.",
+        "keterangan": "Mencakup kawasan metropolitan Bandung Raya di Provinsi Jawa Barat."
+    },
+    "E": {
+        "kode": "E", "pulau": "Jawa", "provinsi": "Jawa Barat",
+        "wilayah": "Cirebon / Ciayumajakuning",
+        "daerah": "Kota Cirebon, Kabupaten Cirebon, Indramayu, Majalengka, Kuningan.",
+        "keterangan": "Mencakup wilayah eks Karesidenan Cirebon di bagian timur laut Jawa Barat."
+    },
+    "F": {
+        "kode": "F", "pulau": "Jawa", "provinsi": "Jawa Barat",
+        "wilayah": "Bogor, Sukabumi & Cianjur",
+        "daerah": "Kota Bogor, Kabupaten Bogor, Kota Sukabumi, Kabupaten Sukabumi, Kabupaten Cianjur.",
+        "keterangan": "Mencakup wilayah eks Karesidenan Bogor di bagian barat daya Jawa Barat."
+    },
+    "T": {
+        "kode": "T", "pulau": "Jawa", "provinsi": "Jawa Barat",
+        "wilayah": "Purwakarta, Karawang & Subang",
+        "daerah": "Purwakarta, Karawang, Subang (serta sebagian kecil wilayah Bekasi).",
+        "keterangan": "Mencakup koridor industri dan pantura barat Jawa Barat (eks Karesidenan Karawang)."
+    },
+    "Z": {
+        "kode": "Z", "pulau": "Jawa", "provinsi": "Jawa Barat",
+        "wilayah": "Priangan Timur & Sumedang",
+        "daerah": "Garut, Kota Tasikmalaya, Kab. Tasikmalaya, Ciamis, Kota Banjar, Pangandaran, Sumedang.",
+        "keterangan": "Mencakup wilayah Priangan Timur dan Sumedang di Provinsi Jawa Barat."
+    },
+    "G": {
+        "kode": "G", "pulau": "Jawa", "provinsi": "Jawa Tengah",
+        "wilayah": "Pekalongan Raya",
+        "daerah": "Kota Pekalongan, Kab. Pekalongan, Kota Tegal, Kab. Tegal, Brebes, Pemalang, Batang.",
+        "keterangan": "Mencakup wilayah pantura barat Jawa Tengah (eks Karesidenan Pekalongan)."
+    },
+    "H": {
+        "kode": "H", "pulau": "Jawa", "provinsi": "Jawa Tengah",
+        "wilayah": "Semarang Raya",
+        "daerah": "Kota Semarang, Kabupaten Semarang, Kota Salatiga, Kendal, Demak.",
+        "keterangan": "Mencakup wilayah eks Karesidenan Semarang di Jawa Tengah."
+    },
+    "K": {
+        "kode": "K", "pulau": "Jawa", "provinsi": "Jawa Tengah",
+        "wilayah": "Pati Raya / Muria",
+        "daerah": "Pati, Kudus, Jepara, Rembang, Blora, Grobogan.",
+        "keterangan": "Mencakup wilayah pantura timur Jawa Tengah (eks Karesidenan Pati)."
+    },
+    "R": {
+        "kode": "R", "pulau": "Jawa", "provinsi": "Jawa Tengah",
+        "wilayah": "Banyumas Raya",
+        "daerah": "Banyumas (Purwokerto), Cilacap, Purbalingga, Banjarnegara.",
+        "keterangan": "Mencakup wilayah eks Karesidenan Banyumas di barat daya Jawa Tengah."
+    },
+    "AA": {
+        "kode": "AA", "pulau": "Jawa", "provinsi": "Jawa Tengah",
+        "wilayah": "Kedu Raya",
+        "daerah": "Kota Magelang, Kabupaten Magelang, Purworejo, Kebumen, Temanggung, Wonosobo.",
+        "keterangan": "Mencakup wilayah eks Karesidenan Kedu di bagian tengah-selatan Jawa Tengah."
+    },
+    "AD": {
+        "kode": "AD", "pulau": "Jawa", "provinsi": "Jawa Tengah",
+        "wilayah": "Solo Raya / Surakarta",
+        "daerah": "Kota Surakarta (Solo), Sukoharjo, Boyolali, Sragen, Karanganyar, Wonogiri, Klaten.",
+        "keterangan": "Mencakup wilayah eks Karesidenan Surakarta di bagian tenggara Jawa Tengah."
+    },
+    "AB": {
+        "kode": "AB", "pulau": "Jawa", "provinsi": "DI Yogyakarta",
+        "wilayah": "Daerah Istimewa Yogyakarta",
+        "daerah": "Kota Yogyakarta, Sleman, Bantul, Kulon Progo, Gunungkidul.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Daerah Istimewa Yogyakarta."
+    },
+    "L": {
+        "kode": "L", "pulau": "Jawa", "provinsi": "Jawa Timur",
+        "wilayah": "Kota Surabaya",
+        "daerah": "Seluruh wilayah administratif Kota Surabaya.",
+        "keterangan": "Kode khusus ibu kota Provinsi Jawa Timur (hanya untuk Kota Surabaya)."
+    },
+    "W": {
+        "kode": "W", "pulau": "Jawa", "provinsi": "Jawa Timur",
+        "wilayah": "Sidoarjo & Gresik",
+        "daerah": "Kabupaten Sidoarjo dan Kabupaten Gresik.",
+        "keterangan": "Mencakup kawasan penyangga utama Kota Surabaya di Jawa Timur."
+    },
+    "N": {
+        "kode": "N", "pulau": "Jawa", "provinsi": "Jawa Timur",
+        "wilayah": "Malang Raya & Pasuruan–Probolinggo",
+        "daerah": "Kota Malang, Kab. Malang, Kota Batu, Kota & Kab. Pasuruan, Kota & Kab. Probolinggo, Lumajang.",
+        "keterangan": "Mencakup eks Karesidenan Malang di Jawa Timur."
+    },
+    "P": {
+        "kode": "P", "pulau": "Jawa", "provinsi": "Jawa Timur",
+        "wilayah": "Besuki / Tapal Kuda Timur",
+        "daerah": "Banyuwangi, Jember, Bondowoso, Situbondo.",
+        "keterangan": "Mencakup ujung timur Pulau Jawa (eks Karesidenan Besuki)."
+    },
+    "S": {
+        "kode": "S", "pulau": "Jawa", "provinsi": "Jawa Timur",
+        "wilayah": "Bojonegoro & Mojokerto",
+        "daerah": "Bojonegoro, Tuban, Lamongan, Kota Mojokerto, Kab. Mojokerto, Jombang.",
+        "keterangan": "Mencakup wilayah eks Karesidenan Bojonegoro dan Mojokerto di Jawa Timur."
+    },
+    "M": {
+        "kode": "M", "pulau": "Jawa", "provinsi": "Jawa Timur",
+        "wilayah": "Pulau Madura",
+        "daerah": "Bangkalan, Sampang, Pamekasan, Sumenep.",
+        "keterangan": "Mencakup seluruh empat kabupaten di Pulau Madura, Jawa Timur."
+    },
+    "AE": {
+        "kode": "AE", "pulau": "Jawa", "provinsi": "Jawa Timur",
+        "wilayah": "Madiun Raya",
+        "daerah": "Kota Madiun, Kabupaten Madiun, Ngawi, Magetan, Ponorogo, Pacitan.",
+        "keterangan": "Mencakup wilayah eks Karesidenan Madiun di bagian barat Jawa Timur."
+    },
+    "AG": {
+        "kode": "AG", "pulau": "Jawa", "provinsi": "Jawa Timur",
+        "wilayah": "Kediri Raya",
+        "daerah": "Kota Kediri, Kabupaten Kediri, Kota Blitar, Kabupaten Blitar, Tulungagung, Nganjuk, Trenggalek.",
+        "keterangan": "Mencakup wilayah eks Karesidenan Kediri di Jawa Timur."
+    },
+    # Bali & Nusa Tenggara
+    "DK": {
+        "kode": "DK", "pulau": "Bali & Nusa Tenggara", "provinsi": "Bali",
+        "wilayah": "Provinsi Bali",
+        "daerah": "Denpasar, Badung, Gianyar, Tabanan, Klungkung, Bangli, Karangasem, Buleleng, Jembrana.",
+        "keterangan": "Kode TNKB resmi untuk seluruh kabupaten dan kota di Pulau Bali."
+    },
+    "DR": {
+        "kode": "DR", "pulau": "Bali & Nusa Tenggara", "provinsi": "Nusa Tenggara Barat",
+        "wilayah": "Pulau Lombok (NTB)",
+        "daerah": "Kota Mataram, Lombok Barat, Lombok Tengah, Lombok Timur, Lombok Utara.",
+        "keterangan": "Mencakup seluruh wilayah Pulau Lombok di Provinsi Nusa Tenggara Barat."
+    },
+    "EA": {
+        "kode": "EA", "pulau": "Bali & Nusa Tenggara", "provinsi": "Nusa Tenggara Barat",
+        "wilayah": "Pulau Sumbawa (NTB)",
+        "daerah": "Sumbawa, Sumbawa Barat, Dompu, Kota Bima, Kabupaten Bima.",
+        "keterangan": "Mencakup seluruh wilayah Pulau Sumbawa di Provinsi Nusa Tenggara Barat."
+    },
+    "DH": {
+        "kode": "DH", "pulau": "Bali & Nusa Tenggara", "provinsi": "Nusa Tenggara Timur",
+        "wilayah": "Pulau Timor, Rote & Sabu (NTT)",
+        "daerah": "Kota Kupang, Kab. Kupang, Timor Tengah Selatan, Timor Tengah Utara, Belu, Malaka, Rote Ndao, Sabu Raijua.",
+        "keterangan": "Mencakup Pulau Timor dan pulau-pulau sekitarnya di Provinsi NTT."
+    },
+    "EB": {
+        "kode": "EB", "pulau": "Bali & Nusa Tenggara", "provinsi": "Nusa Tenggara Timur",
+        "wilayah": "Pulau Flores, Lembata & Alor (NTT)",
+        "daerah": "Ende, Sikka, Flores Timur, Lembata, Ngada, Nagekeo, Manggarai, Manggarai Barat, Manggarai Timur, Alor.",
+        "keterangan": "Mencakup gugusan Pulau Flores, Lembata, dan Alor di Provinsi NTT."
+    },
+    "ED": {
+        "kode": "ED", "pulau": "Bali & Nusa Tenggara", "provinsi": "Nusa Tenggara Timur",
+        "wilayah": "Pulau Sumba (NTT)",
+        "daerah": "Sumba Timur, Sumba Barat, Sumba Tengah, Sumba Barat Daya.",
+        "keterangan": "Mencakup seluruh empat kabupaten di Pulau Sumba, Provinsi NTT."
+    },
+    # Kalimantan
+    "KB": {
+        "kode": "KB", "pulau": "Kalimantan", "provinsi": "Kalimantan Barat",
+        "wilayah": "Provinsi Kalimantan Barat",
+        "daerah": "Pontianak, Singkawang, Kubu Raya, Mempawah, Sambas, Bengkayang, Landak, Sanggau, Sekadau, Sintang, Melawi, Kapuas Hulu, Ketapang, Kayong Utara.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Kalimantan Barat."
+    },
+    "DA": {
+        "kode": "DA", "pulau": "Kalimantan", "provinsi": "Kalimantan Selatan",
+        "wilayah": "Provinsi Kalimantan Selatan",
+        "daerah": "Banjarmasin, Banjarbaru, Banjar, Barito Kuala, Tapin, Hulu Sungai Selatan/Tengah/Utara, Balangan, Tabalong, Tanah Laut, Tanah Bumbu, Kotabaru.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Kalimantan Selatan."
+    },
+    "KH": {
+        "kode": "KH", "pulau": "Kalimantan", "provinsi": "Kalimantan Tengah",
+        "wilayah": "Provinsi Kalimantan Tengah",
+        "daerah": "Palangka Raya, Kotawaringin Barat, Kotawaringin Timur, Kapuas, Barito Selatan/Utara/Timur, Murung Raya, Gunung Mas, Pulang Pisau, Katingan, Seruyan, Lamandau, Sukamara.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Kalimantan Tengah."
+    },
+    "KT": {
+        "kode": "KT", "pulau": "Kalimantan", "provinsi": "Kalimantan Timur",
+        "wilayah": "Provinsi Kalimantan Timur",
+        "daerah": "Samarinda, Balikpapan, Bontang, Kutai Kartanegara, Kutai Barat, Kutai Timur, Paser, Penajam Paser Utara, Berau, Mahakam Ulu.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Kalimantan Timur."
+    },
+    "KU": {
+        "kode": "KU", "pulau": "Kalimantan", "provinsi": "Kalimantan Utara",
+        "wilayah": "Provinsi Kalimantan Utara",
+        "daerah": "Kota Tarakan, Bulungan, Malinau, Nunukan, Tana Tidung.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Kalimantan Utara."
+    },
+    # Sulawesi
+    "DB": {
+        "kode": "DB", "pulau": "Sulawesi", "provinsi": "Sulawesi Utara",
+        "wilayah": "Sulawesi Utara (Daratan)",
+        "daerah": "Manado, Bitung, Tomohon, Kotamobagu, Minahasa, Minahasa Utara/Selatan/Tenggara, Bolaang Mongondow Raya.",
+        "keterangan": "Mencakup wilayah daratan Provinsi Sulawesi Utara."
+    },
+    "DL": {
+        "kode": "DL", "pulau": "Sulawesi", "provinsi": "Sulawesi Utara",
+        "wilayah": "Kepulauan Sulawesi Utara",
+        "daerah": "Kepulauan Sangihe, Kepulauan Talaud, Kepulauan Siau Tagulandang Biaro (Sitaro).",
+        "keterangan": "Mencakup wilayah kepulauan di utara Provinsi Sulawesi Utara."
+    },
+    "DM": {
+        "kode": "DM", "pulau": "Sulawesi", "provinsi": "Gorontalo",
+        "wilayah": "Provinsi Gorontalo",
+        "daerah": "Kota Gorontalo, Kab. Gorontalo, Bone Bolango, Boalemo, Pohuwato, Gorontalo Utara.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Gorontalo."
+    },
+    "DN": {
+        "kode": "DN", "pulau": "Sulawesi", "provinsi": "Sulawesi Tengah",
+        "wilayah": "Provinsi Sulawesi Tengah",
+        "daerah": "Palu, Donggala, Sigi, Parigi Moutong, Poso, Tojo Una-Una, Tolitoli, Buol, Banggai, Banggai Kepulauan, Banggai Laut, Morowali, Morowali Utara.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Sulawesi Tengah."
+    },
+    "DC": {
+        "kode": "DC", "pulau": "Sulawesi", "provinsi": "Sulawesi Barat",
+        "wilayah": "Provinsi Sulawesi Barat",
+        "daerah": "Mamuju, Majene, Polewali Mandar, Mamasa, Pasangkayu, Mamuju Tengah.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Sulawesi Barat."
+    },
+    "DD": {
+        "kode": "DD", "pulau": "Sulawesi", "provinsi": "Sulawesi Selatan",
+        "wilayah": "Sulawesi Selatan (Bagian Selatan)",
+        "daerah": "Makassar, Gowa, Takalar, Jeneponto, Bantaeng, Bulukumba, Kepulauan Selayar, Maros, Pangkep.",
+        "keterangan": "Mencakup Kota Makassar dan kabupaten bagian selatan Provinsi Sulawesi Selatan."
+    },
+    "DP": {
+        "kode": "DP", "pulau": "Sulawesi", "provinsi": "Sulawesi Selatan",
+        "wilayah": "Sulawesi Selatan (Bagian Utara)",
+        "daerah": "Parepare, Palopo, Barru, Sidrap, Pinrang, Enrekang, Tana Toraja, Toraja Utara, Luwu, Luwu Utara, Luwu Timur.",
+        "keterangan": "Mencakup kawasan Luwu Raya, Toraja, dan Parepare di Sulawesi Selatan."
+    },
+    "DW": {
+        "kode": "DW", "pulau": "Sulawesi", "provinsi": "Sulawesi Selatan",
+        "wilayah": "Sulawesi Selatan (Bagian Tengah/Timur)",
+        "daerah": "Bone, Soppeng, Wajo, Sinjai.",
+        "keterangan": "Mencakup wilayah Bosowasi (Bone, Soppeng, Wajo, Sinjai) di Sulawesi Selatan."
+    },
+    "DT": {
+        "kode": "DT", "pulau": "Sulawesi", "provinsi": "Sulawesi Tenggara",
+        "wilayah": "Provinsi Sulawesi Tenggara",
+        "daerah": "Kendari, Baubau, Konawe, Konawe Selatan/Utara/Kepulauan, Kolaka, Kolaka Utara/Timur, Bombana, Muna, Muna Barat, Buton Raya, Wakatobi.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Sulawesi Tenggara."
+    },
+    # Maluku & Papua
+    "DE": {
+        "kode": "DE", "pulau": "Maluku & Papua", "provinsi": "Maluku",
+        "wilayah": "Provinsi Maluku",
+        "daerah": "Ambon, Tual, Maluku Tengah, Maluku Tenggara, Buru, Buru Selatan, Seram Bagian Barat/Timur, Kepulauan Tanimbar, Maluku Barat Daya, Kepulauan Aru.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Maluku."
+    },
+    "DG": {
+        "kode": "DG", "pulau": "Maluku & Papua", "provinsi": "Maluku Utara",
+        "wilayah": "Provinsi Maluku Utara",
+        "daerah": "Ternate, Tidore Kepulauan, Halmahera Barat/Tengah/Utara/Selatan/Timur, Kepulauan Sula, Pulau Morotai, Pulau Taliabu.",
+        "keterangan": "Kode TNKB resmi untuk seluruh wilayah Provinsi Maluku Utara."
+    },
+    "PA": {
+        "kode": "PA", "pulau": "Maluku & Papua", "provinsi": "Papua",
+        "wilayah": "Provinsi Papua (dan wilayah pemekaran)",
+        "daerah": "Kota & Kab. Jayapura, Biak Numfor, Kepulauan Yapen, Keerom, Sarmi, Waropen, Supiori, Mamberamo Raya, serta wilayah pemekaran Papua Tengah/Selatan/Pegunungan.",
+        "keterangan": "Kode TNKB resmi wilayah Papua (menggantikan kode lama DS)."
+    },
+    "PB": {
+        "kode": "PB", "pulau": "Maluku & Papua", "provinsi": "Papua Barat & Papua Barat Daya",
+        "wilayah": "Papua Barat & Papua Barat Daya",
+        "daerah": "Manokwari, Kota & Kab. Sorong, Fakfak, Kaimana, Teluk Bintuni, Teluk Wondama, Raja Ampat, Tambrauw, Maybrat, Sorong Selatan, Manokwari Selatan, Pegunungan Arfak.",
+        "keterangan": "Kode TNKB resmi wilayah Papua Barat dan Papua Barat Daya."
+    },
+    "PG": {
+        "kode": "PG", "pulau": "Maluku & Papua", "provinsi": "Papua Pegunungan",
+        "wilayah": "Provinsi Papua Pegunungan",
+        "daerah": "Jayawijaya (Wamena), Lanny Jaya, Mamberamo Tengah, Nduga, Pegunungan Bintang, Tolikara, Yahukimo, Yalimo.",
+        "keterangan": "Kode wilayah pemekaran Provinsi Papua Pegunungan."
+    },
+    "DS": {
+        "kode": "DS", "pulau": "Maluku & Papua", "provinsi": "Papua & Papua Barat (Kode Lama)",
+        "wilayah": "Papua & Papua Barat (Kode Lama)",
+        "daerah": "Eks kode wilayah seluruh Papua dan Papua Barat sebelum diperbarui menjadi PA dan PB.",
+        "keterangan": "Kode lama wilayah Papua yang masih dapat dijumpai pada sebagian kendaraan."
+    },
+}
+
+SUB_REGION_HINTS = {
+    "B": {
+        "B": "Jakarta Barat",
+        "P": "Jakarta Pusat",
+        "S": "Jakarta Selatan",
+        "T": "Jakarta Timur",
+        "U": "Jakarta Utara",
+        "E": "Kota Depok",
+        "Z": "Kota Depok",
+        "K": "Kota Bekasi",
+        "F": "Kabupaten Bekasi",
+        "C": "Kota Tangerang",
+        "V": "Kota Tangerang",
+        "G": "Kabupaten Tangerang",
+        "N": "Kabupaten Tangerang",
+        "W": "Kota Tangerang Selatan",
+    },
+    "D": {
+        "A": "Kota Bandung", "B": "Kota Bandung", "C": "Kota Bandung", "D": "Kota Bandung",
+        "E": "Kota Bandung", "F": "Kota Bandung", "G": "Kota Bandung", "H": "Kota Bandung",
+        "I": "Kota Bandung", "J": "Kota Bandung", "K": "Kota Bandung", "L": "Kota Bandung",
+        "M": "Kota Bandung", "N": "Kota Bandung", "O": "Kota Bandung", "P": "Kota Bandung",
+        "Q": "Kota Bandung", "R": "Kota Bandung",
+        "S": "Kota Cimahi", "T": "Kota Cimahi",
+        "U": "Kabupaten Bandung Barat", "X": "Kabupaten Bandung Barat",
+        "V": "Kabupaten Bandung", "Y": "Kabupaten Bandung", "Z": "Kabupaten Bandung",
+    },
+    "AB": {
+        "A": "Kota Yogyakarta", "F": "Kota Yogyakarta", "H": "Kota Yogyakarta", "I": "Kota Yogyakarta", "S": "Kota Yogyakarta",
+        "B": "Kabupaten Bantul", "G": "Kabupaten Bantul", "J": "Kabupaten Bantul", "K": "Kabupaten Bantul", "T": "Kabupaten Bantul",
+        "C": "Kabupaten Kulon Progo", "L": "Kabupaten Kulon Progo", "P": "Kabupaten Kulon Progo", "V": "Kabupaten Kulon Progo",
+        "D": "Kabupaten Gunungkidul", "M": "Kabupaten Gunungkidul", "W": "Kabupaten Gunungkidul",
+        "E": "Kabupaten Sleman", "N": "Kabupaten Sleman", "Q": "Kabupaten Sleman", "U": "Kabupaten Sleman", "Y": "Kabupaten Sleman", "Z": "Kabupaten Sleman",
+    },
+}
+
+MONTHS_ID = {
+    1: "Januari", 2: "Februari", 3: "Maret", 4: "April",
+    5: "Mei", 6: "Juni", 7: "Juli", 8: "Agustus",
+    9: "September", 10: "Oktober", 11: "November", 12: "Desember",
+}
+
+PREFIXES = set(INDONESIA_REGIONS.keys())
+
+
+def format_expiry_id(expiry: str | None) -> str | None:
+    if not expiry:
+        return None
+    m = re.match(r"^(\d{2})-(\d{2})$", expiry.strip())
+    if not m:
+        return expiry
+    mm, yy = int(m.group(1)), int(m.group(2))
+    bulan = MONTHS_ID.get(mm)
+    return f"{bulan} 20{yy:02d}" if bulan else expiry
+
+
+def describe_plate_location(plate: str | None) -> dict:
+    if not plate:
+        return {
+            "kode": "-", "pulau": "Indonesia", "provinsi": "Tidak diketahui",
+            "wilayah": "Belum teridentifikasi", "daerah": "-",
+            "sub_wilayah": None, "keterangan": "Nomor plat belum terbaca.", "is_special": False,
+        }
+    clean = plate.strip().upper()
+    if "-" in clean and clean.split("-")[0].isdigit():
+        return {
+            "kode": "KHUSUS", "pulau": "Indonesia (Nasional)",
+            "provinsi": "Instansi / Dinas TNI-Polri",
+            "wilayah": "Plat Khusus / Dinas Republik Indonesia",
+            "daerah": "Berlaku nasional sesuai kode kesatuan / instansi pada nomor belakang.",
+            "sub_wilayah": None,
+            "keterangan": "Format numerik bertanda hubung (XXXX-XX) merupakan plat dinas TNI/Polri atau instansi khusus di Indonesia.",
+            "is_special": True,
+        }
+    parts = clean.split()
+    prefix = parts[0] if parts else ""
+    suffix = parts[2] if len(parts) >= 3 else ""
+    info = INDONESIA_REGIONS.get(prefix)
+    if info:
+        sub = None
+        if prefix in SUB_REGION_HINTS and suffix:
+            sub = SUB_REGION_HINTS[prefix].get(suffix[0])
+        return {
+            **info,
+            "sub_wilayah": sub,
+            "is_special": False,
+        }
+    return {
+        "kode": prefix or "?",
+        "pulau": "Indonesia",
+        "provinsi": "Kode wilayah tidak terdaftar",
+        "wilayah": f"Kode '{prefix}' belum dikenali",
+        "daerah": "Periksa kembali kejelasan huruf kode wilayah pada foto/video.",
+        "sub_wilayah": None,
+        "keterangan": "Kode awalan tidak cocok dengan daftar kode TNKB resmi Indonesia.",
+        "is_special": False,
+    }
 
 SPECIAL_RE = re.compile(r"^([0-9OIZSBGLQD]{3,5})\s*[-.]\s*(\d{2}|[IVX]{1,4})$")
 
@@ -1041,85 +1499,207 @@ def annotate(frame: np.ndarray, tracker: PlateTracker, force_ocr: bool = False, 
     results.sort(key=lambda r: r["x"])
     return frame, results
 
-# WORKER STREAMING & SERVER FLASK
+# WORKER PEMROSESAN VIDEO & SERVER FLASK
+state_lock = threading.Lock()
 state = {
-    "jpg": None, "seq": 0, "plates": [], "plate": "", "expiry": None,
-    "fps": 0.0, "msg": "Pilih sumber lalu klik Mulai"
+    "jpg": None,
+    "seq": 0,
+    "plates": [],
+    "history": [],
+    "plate": "",
+    "expiry": None,
+    "fps": 0.0,
+    "frame_idx": 0,
+    "total_frames": 0,
+    "progress": 0,
+    "running": False,
+    "done": False,
+    "video_name": "",
+    "msg": "Siap — unggah foto atau video untuk memulai deteksi",
 }
 cfg = {"src": None, "gen": 0}
+_temp_files: set[str] = set()
 
 
-def open_source(kind: str, url: str):
-    if kind == "webcam":
-        if platform.system() == "Windows":
-            cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
-            if cap.isOpened():
-                return cap
-        return cv2.VideoCapture(0)
-    import yt_dlp
-    with yt_dlp.YoutubeDL({"format": "best[height<=720]/best", "quiet": True}) as ydl:
-        info = ydl.extract_info(url, download=False)
-        return cv2.VideoCapture(info["url"])
+def _cleanup_file(path: str | None):
+    if not path:
+        return
+    try:
+        if os.path.exists(path):
+            os.unlink(path)
+    except OSError:
+        pass
+    _temp_files.discard(path)
+
+
+@atexit.register
+def _cleanup_all_temp_files():
+    for path in list(_temp_files):
+        _cleanup_file(path)
+
+
+def _enrich_plate(item: dict) -> dict:
+    plate_txt = item.get("plate") or ""
+    expiry = item.get("expiry")
+    return {
+        "id": item.get("id"),
+        "plate": plate_txt,
+        "expiry": expiry,
+        "expiry_label": format_expiry_id(expiry),
+        "conf": item.get("conf", 0.0),
+        "hits": item.get("hits", 1),
+        "location": describe_plate_location(plate_txt),
+    }
 
 
 def worker():
-    cap, kind, gen, prev = None, None, -1, time.time()
+    cap, current_path, gen, prev = None, None, -1, time.time()
     tracker = PlateTracker()
+    history_map: dict[str, dict] = {}
+    frame_idx = 0
+    total_frames = 0
+    skip_n = 0
+
     while True:
         if gen != cfg["gen"]:
             gen = cfg["gen"]
-            if cap:
+            if cap is not None:
                 cap.release()
                 cap = None
-            state.update(jpg=None, plates=[], plate="", expiry=None)
+            _cleanup_file(current_path)
+            current_path = None
             tracker = PlateTracker()
+            history_map = {}
+            frame_idx = 0
+            total_frames = 0
+            skip_n = 0
+
             src = cfg["src"]
-            if src:
-                kind = src[0]
-                state["msg"] = "Membuka sumber..."
+            if src and src[0] == "video":
+                _, vpath, vname = src
+                current_path = vpath
+                with state_lock:
+                    state.update(
+                        jpg=None, plates=[], history=[], plate="", expiry=None,
+                        fps=0.0, frame_idx=0, total_frames=0, progress=0,
+                        running=True, done=False, video_name=vname,
+                        msg="Membuka file video...",
+                    )
                 try:
-                    cap = open_source(*src)
+                    cap = cv2.VideoCapture(vpath)
                     if not cap.isOpened():
-                        raise RuntimeError("Sumber video tidak bisa dibuka")
-                    state["msg"] = "Berjalan"
+                        raise RuntimeError("File video tidak dapat dibuka")
+                    total_frames = max(0, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
+                    if 0 < total_frames <= 45:
+                        skip_n = 0
+                    elif 0 < total_frames <= 150:
+                        skip_n = 1
+                    else:
+                        skip_n = SKIP.get("video", 2)
+                    prev = time.time()
+                    with state_lock:
+                        state["total_frames"] = total_frames
+                        state["msg"] = f"Memproses video: {vname}"
                 except Exception as e:
-                    cap = None
-                    state["msg"] = f"Gagal: {e}"
+                    if cap is not None:
+                        cap.release()
+                        cap = None
+                    _cleanup_file(current_path)
+                    current_path = None
+                    with state_lock:
+                        state.update(running=False, done=False, msg=f"Gagal: {e}")
             else:
-                state["msg"] = "Dihentikan"
+                with state_lock:
+                    state.update(
+                        jpg=None, plates=[], history=[], plate="", expiry=None,
+                        fps=0.0, frame_idx=0, total_frames=0, progress=0,
+                        running=False, done=False, video_name="",
+                        msg="Dihentikan",
+                    )
 
         if cap is None:
-            time.sleep(0.2)
+            time.sleep(0.15)
             continue
 
-        for _ in range(SKIP.get(kind, 0)):
-            cap.grab()
+        if frame_idx > 0 and skip_n > 0:
+            for _ in range(skip_n):
+                if not cap.grab():
+                    break
+                frame_idx += 1
 
         ok, frame = cap.read()
         if not ok:
-            state["msg"] = "Stream berhenti atau gagal dibaca"
             cap.release()
             cap = None
+            _cleanup_file(current_path)
+            current_path = None
+            with state_lock:
+                state.update(
+                    running=False,
+                    done=True,
+                    progress=100,
+                    frame_idx=total_frames if total_frames > 0 else frame_idx,
+                    msg="Selesai memproses video",
+                )
             continue
 
+        frame_idx += 1
         if frame.shape[1] > 960:
             frame = cv2.resize(frame, (960, int(frame.shape[0] * 960 / frame.shape[1])))
 
         frame, found = annotate(frame, tracker, tiled=TILE_VIDEO)
         now = time.time()
-        state["fps"] = 1.0 / max(now - prev, 1e-6)
+        fps_val = 1.0 / max(now - prev, 1e-6)
         prev = now
-        state["plates"] = found
-        state["plate"], state["expiry"] = (
-            (found[0]["plate"], found[0]["expiry"]) if found else ("", None)
+
+        for item in found:
+            key = item["plate"]
+            if key not in history_map:
+                history_map[key] = {
+                    "id": item["id"],
+                    "plate": key,
+                    "expiry": item["expiry"],
+                    "conf": item["conf"],
+                    "hits": 1,
+                }
+            else:
+                rec = history_map[key]
+                rec["hits"] += 1
+                rec["conf"] = max(rec["conf"], item["conf"])
+                if item["expiry"] and not rec["expiry"]:
+                    rec["expiry"] = item["expiry"]
+
+        progress = (
+            min(99, int(round(100.0 * frame_idx / total_frames)))
+            if total_frames > 0
+            else 0
         )
-        state["jpg"] = cv2.imencode(".jpg", frame)[1].tobytes()
-        state["seq"] += 1
+        jpg_bytes = cv2.imencode(".jpg", frame)[1].tobytes()
+        hist_list = sorted(history_map.values(), key=lambda r: (-r["hits"], -r["conf"]))
+
+        with state_lock:
+            state["fps"] = fps_val
+            state["frame_idx"] = frame_idx
+            state["total_frames"] = total_frames
+            state["progress"] = progress
+            state["plates"] = found
+            state["history"] = hist_list
+            state["plate"], state["expiry"] = (
+                (found[0]["plate"], found[0]["expiry"]) if found else ("", None)
+            )
+            state["jpg"] = jpg_bytes
+            state["seq"] += 1
 
 
 threading.Thread(target=worker, daemon=True).start()
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024
+
+
+@app.errorhandler(413)
+def too_large(_e):
+    return jsonify(error="Ukuran file terlalu besar (maksimal 250 MB)"), 413
 
 
 @app.get("/")
@@ -1127,38 +1707,76 @@ def index():
     return send_from_directory(BASE, "index.html")
 
 
+@app.get("/regions")
+def regions():
+    return jsonify(regions=list(INDONESIA_REGIONS.values()))
+
+
 @app.get("/video_feed")
 def video_feed():
+    my_gen = cfg["gen"]
+
     def gen():
         last = -1
-        while True:
-            if state["jpg"] and state["seq"] != last:
-                last = state["seq"]
-                yield b"--f\r\nContent-Type: image/jpeg\r\n\r\n" + state["jpg"] + b"\r\n"
-            time.sleep(0.02)
+        while cfg["gen"] == my_gen:
+            with state_lock:
+                jpg = state["jpg"]
+                seq = state["seq"]
+                done = state["done"]
+                running = state["running"]
+                msg = state["msg"]
+            if jpg and seq != last:
+                last = seq
+                yield b"--f\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
+            elif not running and (done or msg.startswith("Gagal") or msg == "Dihentikan"):
+                break
+            time.sleep(0.03)
+
     return Response(gen(), mimetype="multipart/x-mixed-replace; boundary=f")
+
+
+@app.post("/stop")
+def stop_video():
+    cfg["src"] = None
+    with state_lock:
+        state["running"] = False
+        state["done"] = False
+        state["msg"] = "Dihentikan"
+    cfg["gen"] += 1
+    return jsonify(ok=True)
 
 
 @app.post("/source")
 def source():
     d = request.get_json(force=True)
-    kind, url = d.get("kind"), (d.get("url") or "").strip()
-    if kind == "youtube" and not url:
-        return jsonify(error="Isi link YouTube dulu"), 400
-    cfg["src"] = (kind, url) if kind in SKIP else None
-    cfg["gen"] += 1
-    return jsonify(ok=True)
+    if d.get("kind") == "stop":
+        cfg["src"] = None
+        with state_lock:
+            state["running"] = False
+            state["done"] = False
+            state["msg"] = "Dihentikan"
+        cfg["gen"] += 1
+        return jsonify(ok=True)
+    return jsonify(error="Mode streaming tidak tersedia. Gunakan Upload Foto atau Upload Video."), 400
 
 
 @app.get("/status")
 def status():
-    return jsonify(
-        msg=state["msg"],
-        fps=round(state["fps"], 1),
-        plate=state["plate"],
-        expiry=state["expiry"],
-        plates=[{k: p[k] for k in ("id", "plate", "expiry", "conf")} for p in state["plates"]],
-    )
+    with state_lock:
+        return jsonify(
+            msg=state["msg"],
+            running=state["running"],
+            done=state["done"],
+            fps=round(state["fps"], 1),
+            frame_idx=state["frame_idx"],
+            total_frames=state["total_frames"],
+            progress=state["progress"],
+            video_name=state["video_name"],
+            plate=state["plate"],
+            expiry=state["expiry"],
+            plates=[_enrich_plate(p) for p in state["plates"]],
+            history=[_enrich_plate(p) for p in state["history"]],
+        )
 
 
 @app.post("/upload")
@@ -1168,14 +1786,74 @@ def upload():
     f = request.files.get("file")
     img = cv2.imdecode(np.frombuffer(f.read(), np.uint8), cv2.IMREAD_COLOR) if f else None
     if img is None:
-        return jsonify(error="File bukan gambar yang valid"), 400
+        return jsonify(error="File bukan gambar yang valid (gunakan JPG, PNG, atau WEBP)"), 400
     if img.shape[1] > UPLOAD_MAX_W:
         img = cv2.resize(img, (UPLOAD_MAX_W, int(img.shape[0] * UPLOAD_MAX_W / img.shape[1])))
+    h, w = img.shape[:2]
     img, found = annotate(img, PlateTracker(), force_ocr=True, tiled=TILE_UPLOAD)
     b64 = base64.b64encode(cv2.imencode(".jpg", img)[1]).decode()
     return jsonify(
         image="data:image/jpeg;base64," + b64,
-        plates=[{"plate": p["plate"], "expiry": p["expiry"]} for p in found],
+        width=w,
+        height=h,
+        plates=[_enrich_plate(p) for p in found],
+    )
+
+
+@app.post("/upload_video")
+def upload_video():
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return jsonify(error="Pilih file video terlebih dahulu"), 400
+
+    orig_name = Path(f.filename).name
+    ext = Path(orig_name).suffix.lower()
+    if ext not in VIDEO_EXTS:
+        return jsonify(error="Format video tidak didukung (gunakan MP4, AVI, MOV, MKV, atau WEBM)"), 400
+
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=ext, prefix="plat_vid_")
+    tmp_path = tmp.name
+    try:
+        f.save(tmp)
+        tmp.close()
+    except Exception:
+        tmp.close()
+        _cleanup_file(tmp_path)
+        return jsonify(error="Gagal menyimpan file video sementara"), 500
+
+    cap = cv2.VideoCapture(tmp_path)
+    if not cap.isOpened():
+        cap.release()
+        _cleanup_file(tmp_path)
+        return jsonify(error="File video rusak atau codec tidak didukung"), 400
+
+    total_frames = max(0, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
+    src_fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
+    w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+    h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+    ok_read, _ = cap.read()
+    cap.release()
+    if not ok_read:
+        _cleanup_file(tmp_path)
+        return jsonify(error="Video tidak memiliki frame yang bisa dibaca"), 400
+
+    _temp_files.add(tmp_path)
+    with state_lock:
+        state.update(
+            jpg=None, plates=[], history=[], plate="", expiry=None,
+            fps=0.0, frame_idx=0, total_frames=total_frames, progress=0,
+            running=True, done=False, video_name=orig_name,
+            msg=f"Memulai pemrosesan video: {orig_name}",
+        )
+    cfg["src"] = ("video", tmp_path, orig_name)
+    cfg["gen"] += 1
+    return jsonify(
+        ok=True,
+        filename=orig_name,
+        total_frames=total_frames,
+        fps=round(src_fps, 1),
+        width=w,
+        height=h,
     )
 
 

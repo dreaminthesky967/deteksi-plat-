@@ -3,125 +3,1946 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deteksi Plat Nomor</title>
+<title>Dashboard Deteksi Plat Nomor Indonesia</title>
 <style>
-:root{--bg:#e9edf0;--surface:#fff;--ink:#16252e;--muted:#5d6f7a;--line:#cdd6db;--accent:#0b6e8a;--plate:#111}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:24px 16px 48px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr) 300px}
-@media(max-width:820px){main{grid-template-columns:1fr}}
-h1{grid-column:1/-1;margin:0;font-size:1.6rem;font-weight:700;letter-spacing:-.01em}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px}
-.view{min-height:320px;display:grid;place-items:center;background:#0e171c;border-radius:4px;overflow:hidden}
-.view img{width:100%;display:block}
-.hint{color:#9fb1ba;padding:24px;text-align:center}
-label{display:block;font-weight:600;margin:14px 0 6px}
-select,input[type=text],input[type=file]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font:inherit;background:#fff;color:var(--ink)}
-.row{display:flex;gap:8px;margin-top:16px}
-button{flex:1;padding:10px;border:0;border-radius:4px;font:inherit;font-weight:600;cursor:pointer;background:var(--accent);color:#fff}
-button.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
-:focus-visible{outline:3px solid #f2b400;outline-offset:2px}
-.stat{color:var(--muted);font-size:.9rem;margin-top:12px}
-.plate{background:var(--plate);color:#fff;border:3px solid #fff;outline:2px solid var(--plate);border-radius:8px;padding:10px 12px 6px;text-align:center;margin-top:10px}
-.plate b{display:block;font-size:1.7rem;letter-spacing:.08em;font-family:"Arial Narrow",Arial,sans-serif}
-.plate span{font-size:.95rem;letter-spacing:.1em;border-top:1px solid #fff;display:block;margin-top:4px;padding-top:2px}
-.empty{color:var(--muted);margin:10px 0 0}
-#err{color:#b3261e;margin-top:10px;min-height:1.2em}
+:root {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface-soft: #f8fafc;
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --primary: #0284c7;
+  --primary-dark: #0369a1;
+  --primary-soft: #e0f2fe;
+  --accent-red: #dc2626;
+  --ok: #059669;
+  --ok-soft: #d1fae5;
+  --warn: #d97706;
+  --warn-soft: #fef3c7;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --plate-bg: #111827;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05);
+  --shadow: 0 4px 16px rgba(15, 23, 42, .06);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.55 "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Top Bar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+.brand-mark::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #dc2626 50%, #ffffff 50%);
+}
+.brand h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -.015em;
+  line-height: 1.25;
+}
+.brand p {
+  margin: 2px 0 0;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.nav-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: .82rem;
+  font-weight: 600;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.nav-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+  background: var(--primary-soft);
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: .82rem;
+  font-weight: 600;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+.status-pill.is-busy {
+  background: var(--warn-soft);
+  border-color: #fde68a;
+  color: #92400e;
+}
+.status-pill.is-busy .status-dot {
+  background: var(--warn);
+  animation: pulse 1.2s infinite;
+}
+.status-pill.is-ok {
+  background: var(--ok-soft);
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+.status-pill.is-ok .status-dot { background: var(--ok); }
+.status-pill.is-err {
+  background: var(--danger-soft);
+  border-color: #fecaca;
+  color: #991b1b;
+}
+.status-pill.is-err .status-dot { background: var(--danger); }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .45; transform: scale(1.25); }
+}
+
+/* Container */
+.container {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 20px 20px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* KPI Row */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 980px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 540px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 600;
+}
+.kpi-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-soft);
+  color: var(--primary-dark);
+}
+.kpi-val {
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.kpi-sub {
+  font-size: .78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Main Dashboard Workspace */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(350px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 1024px) {
+  .workspace { grid-template-columns: 1fr; }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.card-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-subtitle {
+  margin: 2px 0 0;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.card-body {
+  padding: 18px 20px;
+}
+
+/* Mode Tabs (Foto / Video ONLY) */
+.mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 4px;
+  background: var(--bg);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.mode-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.mode-tab:hover { color: var(--ink); }
+.mode-tab.active {
+  background: var(--surface);
+  color: var(--primary-dark);
+  box-shadow: var(--shadow-sm);
+}
+.mode-tab small {
+  font-weight: 500;
+  color: var(--muted);
+  font-size: .74rem;
+}
+
+/* Dropzone */
+.dropzone {
+  position: relative;
+  border: 2px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  padding: 20px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.dropzone:hover, .dropzone.dragover {
+  border-color: var(--primary);
+  background: #f0f9ff;
+}
+.dropzone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.dropzone-icon {
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 8px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  display: grid;
+  place-items: center;
+}
+.dropzone-title {
+  font-weight: 600;
+  color: var(--ink);
+  font-size: .92rem;
+}
+.dropzone-desc {
+  font-size: .8rem;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.file-selected {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #075985;
+  font-size: .8rem;
+  font-weight: 600;
+  max-width: 100%;
+}
+.file-selected span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Controls */
+.action-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, opacity .15s, transform .05s;
+}
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .52; cursor: not-allowed; }
+.btn-primary {
+  flex: 1;
+  min-width: 160px;
+  background: var(--primary);
+  color: #fff;
+}
+.btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+.btn-danger {
+  background: var(--danger-soft);
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+.btn-danger:hover:not(:disabled) { background: #fecaca; }
+.btn-ghost {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink-2);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-soft);
+  border-color: var(--line-strong);
+}
+
+.alert-err {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: .84rem;
+  font-weight: 500;
+}
+
+/* Video Progress */
+.progress-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+}
+.progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: .8rem;
+  color: var(--ink-2);
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary) 0%, #0ea5e9 100%);
+  transition: width .25s ease;
+}
+
+/* Preview Stage */
+.stage-wrap {
+  margin-top: 16px;
+  position: relative;
+  min-height: 360px;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(14, 165, 233, .12), transparent 55%),
+    #0b1220;
+  border: 1px solid #1e293b;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.stage-wrap img {
+  width: 100%;
+  max-height: 540px;
+  object-fit: contain;
+  display: block;
+}
+.stage-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, .82);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: #e2e8f0;
+  font-size: .74rem;
+  font-weight: 600;
+  letter-spacing: .03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.stage-empty {
+  padding: 36px 24px;
+  text-align: center;
+  color: #94a3b8;
+  max-width: 380px;
+}
+.stage-empty svg { opacity: .75; margin-bottom: 10px; }
+.stage-empty strong { display: block; color: #e2e8f0; font-size: .95rem; margin-bottom: 4px; }
+.stage-empty p { margin: 0; font-size: .82rem; line-height: 1.5; }
+
+/* Results Column */
+.results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 760px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.island-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.mini-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: .76rem;
+  font-weight: 600;
+  background: var(--primary-soft);
+  color: #075985;
+}
+.result-empty {
+  padding: 34px 16px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.result-empty strong { display: block; color: var(--ink-2); margin-bottom: 4px; }
+
+/* Detected Plate Card */
+.plate-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.plate-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 4px 12px rgba(2, 132, 199, .08);
+}
+.plate-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tnkb {
+  background: var(--plate-bg);
+  color: #ffffff;
+  border: 2.5px solid #ffffff;
+  outline: 2px solid var(--plate-bg);
+  border-radius: 8px;
+  padding: 8px 16px 6px;
+  text-align: center;
+  min-width: 170px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .18);
+}
+.tnkb.is-special {
+  background: #7f1d1d;
+  outline-color: #7f1d1d;
+}
+.tnkb-num {
+  display: block;
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: .09em;
+  line-height: 1.1;
+  font-family: "Arial Narrow", "Segoe UI", Arial, sans-serif;
+}
+.tnkb-exp {
+  display: block;
+  margin-top: 4px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, .65);
+  font-size: .78rem;
+  letter-spacing: .16em;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+.plate-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: .74rem;
+  font-weight: 700;
+}
+.badge-code { background: #0f172a; color: #fff; }
+.badge-conf { background: var(--ok-soft); color: #065f46; }
+.badge-hits { background: #ede9fe; color: #5b21b6; }
+.badge-island { background: var(--primary-soft); color: #075985; }
+
+.loc-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.loc-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+  font-size: .9rem;
+  color: var(--ink);
+}
+.loc-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  font-size: .81rem;
+}
+.loc-k { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.loc-v { color: var(--ink-2); }
+.loc-note {
+  margin: 4px 0 0;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  font-size: .79rem;
+  color: var(--muted);
+}
+.loc-jump {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--primary-dark);
+  font: inherit;
+  font-size: .79rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.loc-jump:hover { text-decoration: underline; }
+
+/* Indonesian Plate Location Guide Section */
+.section-badge-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 700;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+.flag-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #dc2626 50%, #ffffff 50%);
+  border: 1px solid #cbd5e1;
+  display: inline-block;
+}
+
+/* Anatomy Explainer */
+.anatomy-wrap {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+@media (max-width: 860px) { .anatomy-wrap { grid-template-columns: 1fr; } }
+
+.anatomy-plate-demo {
+  background: #111827;
+  color: #fff;
+  border: 3px solid #fff;
+  outline: 2px solid #111827;
+  border-radius: 10px;
+  padding: 14px 16px 10px;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .18);
+}
+.anatomy-main {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 10px;
+  font-family: "Arial Narrow", Arial, sans-serif;
+  font-weight: 800;
+  font-size: 2rem;
+  letter-spacing: .06em;
+}
+.seg-prefix { color: #38bdf8; border-bottom: 3px solid #38bdf8; padding: 0 3px; }
+.seg-num { color: #f8fafc; border-bottom: 3px solid #94a3b8; padding: 0 3px; }
+.seg-suffix { color: #34d399; border-bottom: 3px solid #34d399; padding: 0 3px; }
+.anatomy-exp {
+  margin-top: 8px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, .5);
+  font-size: .95rem;
+  letter-spacing: .2em;
+  color: #fbbf24;
+  font-weight: 700;
+}
+.anatomy-caption {
+  margin-top: 8px;
+  font-size: .75rem;
+  color: var(--muted);
+  text-align: center;
+}
+.anatomy-points {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 600px) { .anatomy-points { grid-template-columns: 1fr; } }
+.anatomy-point {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.anatomy-point > b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .84rem;
+  margin-bottom: 3px;
+}
+.dot-c { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.anatomy-point p { margin: 0; font-size: .78rem; color: var(--muted); }
+
+.color-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  font-size: .79rem;
+  color: var(--ink-2);
+  align-items: center;
+}
+.color-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  width: 18px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid #94a3b8;
+  display: inline-block;
+}
+
+/* 6 Island Summary Cards */
+.island-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+@media (max-width: 1100px) { .island-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .island-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.island-card {
+  text-align: left;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  cursor: pointer;
+  font: inherit;
+  transition: border-color .15s, background .15s, transform .1s;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.island-card:hover {
+  border-color: var(--primary);
+  background: #f0f9ff;
+}
+.island-card.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, .15);
+}
+.island-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+}
+.island-name { font-weight: 700; font-size: .83rem; color: var(--ink); line-height: 1.25; }
+.island-count { font-size: .72rem; color: var(--muted); font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.island-samples { font-size: .73rem; color: var(--muted); }
+.island-hit-badge {
+  margin-top: 3px;
+  align-self: flex-start;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 700;
+  background: var(--ok-soft);
+  color: #065f46;
+}
+
+/* Directory Filter Bar */
+.dir-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.search-box {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+  max-width: 440px;
+}
+.search-box input {
+  width: 100%;
+  padding: 9px 12px 9px 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  font: inherit;
+  font-size: .85rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+.search-box input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, .15);
+}
+.search-box svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.filter-pill {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .15s;
+}
+.filter-pill:hover { border-color: var(--primary); color: var(--primary-dark); }
+.filter-pill.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.filter-pill.detected-only.active {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+/* Directory Grid */
+.region-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 1024px) { .region-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .region-grid { grid-template-columns: 1fr; } }
+
+.region-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 13px 14px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.region-card.is-detected {
+  border-color: var(--ok);
+  background: #f0fdf4;
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, .14);
+}
+.region-card.is-flash {
+  animation: flashHighlight 1.6s ease;
+}
+@keyframes flashHighlight {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(5, 150, 105, .14); }
+  40% { box-shadow: 0 0 0 5px rgba(2, 132, 199, .45); }
+}
+.region-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.region-code-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.code-tag {
+  min-width: 42px;
+  text-align: center;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #fff;
+  font-weight: 800;
+  font-size: .95rem;
+  letter-spacing: .05em;
+  font-family: "Arial Narrow", Arial, sans-serif;
+}
+.region-wilayah {
+  font-weight: 700;
+  font-size: .88rem;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.region-prov {
+  font-size: .75rem;
+  color: var(--muted);
+}
+.region-daerah {
+  font-size: .79rem;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.region-ket {
+  font-size: .75rem;
+  color: var(--muted);
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
+  margin-top: auto;
+}
+
+.dir-footer {
+  margin-top: 12px;
+  font-size: .78rem;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(255, 255, 255, .35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
 </style>
 </head>
 <body>
-<main>
-  <h1>Deteksi Plat Nomor</h1>
 
-  <section class="panel">
-    <div class="view">
-      <img id="feed" alt="Hasil deteksi langsung" hidden>
-      <img id="shot" alt="Hasil deteksi gambar" hidden>
-      <p class="hint" id="hint">Pilih sumber di sebelah kanan, lalu klik Mulai.</p>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="6" width="20" height="12" rx="2.5"></rect>
+          <path d="M6 10h2M10.5 10h3M16 10h2M8.5 14h7"></path>
+        </svg>
+      </div>
+      <div>
+        <h1>Dashboard Deteksi Plat Nomor Indonesia</h1>
+        <p>disuruh <b>Leri</b>~ buat dashboard deteksi plat nomor indonesia</p>
+      </div>
     </div>
+
+    <div class="topbar-right">
+      <a class="nav-pill" href="#lokasi-indonesia">
+        <span class="flag-dot" aria-hidden="true"></span>
+        Penjelasan Lokasi Plat Indonesia
+      </a>
+      <div id="statusPill" class="status-pill">
+        <span class="status-dot"></span>
+        <span id="statusText">Siap</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- KPI Summary Cards -->
+  <section class="kpi-grid" aria-label="Ringkasan Dashboard">
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span>Plat Terdeteksi</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h10"/></svg>
+        </span>
+      </div>
+      <div class="kpi-val" id="kpiCount">0</div>
+      <div class="kpi-sub" id="kpiCountSub">Belum ada media diunggah</div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span>Lokasi Indonesia Teridentifikasi</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>
+        </span>
+      </div>
+      <div class="kpi-val" id="kpiRegions">0 Wilayah</div>
+      <div class="kpi-sub" id="kpiRegionsSub">Menunggu hasil deteksi plat</div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span>Rata-rata Confidence</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </span>
+      </div>
+      <div class="kpi-val" id="kpiConf">—</div>
+      <div class="kpi-sub" id="kpiConfSub">Tingkat keyakinan deteksi YOLO</div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-head">
+        <span>Mode Input Aktif</span>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        </span>
+      </div>
+      <div class="kpi-val" id="kpiMode">Upload Foto</div>
+      <div class="kpi-sub" id="kpiModeSub">Hanya mendukung Upload Foto &amp; Video</div>
+    </article>
   </section>
 
-  <aside class="panel">
-    <label for="kind">Sumber</label>
-    <select id="kind">
-      <option value="webcam">Webcam laptop</option>
-      <option value="youtube">Live stream YouTube</option>
-      <option value="image">Upload gambar</option>
-    </select>
+  <!-- Main Workspace -->
+  <section class="workspace">
+    <!-- Left Column: Upload & Preview -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Unggah Media &amp; Pratinjau Deteksi</h2>
+          <p class="card-subtitle">Pilih mode Upload Foto atau Upload Video, lalu jalankan deteksi plat nomor.</p>
+        </div>
+      </div>
 
-    <div id="urlBox" hidden>
-      <label for="url">Link live stream YouTube</label>
-      <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=...">
-    </div>
-    <div id="fileBox" hidden>
-      <label for="file">Pilih gambar</label>
-      <input id="file" type="file" accept="image/*">
+      <div class="card-body">
+        <div class="mode-tabs" role="tablist" aria-label="Pilih mode unggah">
+          <button type="button" class="mode-tab active" id="tabImage" role="tab" aria-selected="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            Upload Foto
+            <small>JPG/PNG</small>
+          </button>
+          <button type="button" class="mode-tab" id="tabVideo" role="tab" aria-selected="false">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
+            Upload Video
+            <small>MP4/AVI/MOV</small>
+          </button>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <input id="fileInput" type="file" accept="image/*" aria-label="Pilih file foto atau video">
+          <div class="dropzone-icon" id="dropIcon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="dropzone-title" id="dropTitle">Klik atau seret foto plat kendaraan ke sini</div>
+          <div class="dropzone-desc" id="dropDesc">Format didukung: JPG, JPEG, PNG, WEBP</div>
+          <div class="file-selected" id="fileSelected" hidden>
+            <span id="fileSelectedName"></span>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button type="button" class="btn btn-primary" id="btnStart">
+            <span id="btnStartLabel">Mulai Deteksi Foto</span>
+          </button>
+          <button type="button" class="btn btn-danger" id="btnStop" hidden>Stop Video</button>
+          <button type="button" class="btn btn-ghost" id="btnReset">Reset</button>
+        </div>
+
+        <div id="errBox" class="alert-err" role="alert" hidden></div>
+
+        <div id="videoProgress" class="progress-box" hidden>
+          <div class="progress-meta">
+            <strong id="vidMetaTitle">Memproses video...</strong>
+            <span id="vidMetaStat">0% · 0 FPS</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="vidProgressFill"></div>
+          </div>
+        </div>
+
+        <div class="stage-wrap">
+          <span class="stage-badge" id="stageBadge" hidden></span>
+          <img id="feedImg" alt="Hasil deteksi video" hidden>
+          <img id="shotImg" alt="Hasil deteksi foto" hidden>
+          <div class="stage-empty" id="stageEmpty">
+            <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="2" y="5" width="20" height="14" rx="2.5"></rect>
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M7 5l1.5-2h7L17 5"></path>
+            </svg>
+            <strong>Area Pratinjau Deteksi</strong>
+            <p>Unggah foto atau video kendaraan Indonesia di atas, lalu klik <b>Mulai Deteksi</b> untuk melihat bounding box dan hasil pembacaan plat.</p>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div class="row">
-      <button id="go">Mulai</button>
-      <button id="stop" class="alt">Stop</button>
-    </div>
-    <div id="err" role="alert"></div>
+    <!-- Right Column: Detected Plates & Indonesian Region Breakdown -->
+    <aside class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Hasil Deteksi &amp; Lokasi Plat</h2>
+          <p class="card-subtitle" id="resultSubtitle">Penjelasan otomatis kode wilayah Indonesia untuk setiap plat terbaca.</p>
+        </div>
+        <span class="badge badge-island" id="resultCountBadge">0 plat</span>
+      </div>
 
-    <div class="stat" id="stat"></div>
-    <label>Plat terbaca</label>
-    <div id="plates"><p class="empty">Belum ada plat terdeteksi.</p></div>
-  </aside>
+      <div class="card-body">
+        <div id="islandSummaryBar" class="island-summary-bar" hidden></div>
+        <div id="resultsList" class="results-list">
+          <div class="result-empty">
+            <strong>Belum ada plat terdeteksi</strong>
+            Unggah foto atau video di panel kiri untuk menampilkan nomor plat, masa berlaku, dan penjelasan lokasi wilayahnya di Indonesia.
+          </div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- Indonesian License Plate Location Explanation & Directory -->
+  <section class="card" id="lokasi-indonesia" aria-label="Penjelasan Lokasi Plat Nomor Indonesia">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">
+          <span class="flag-dot" aria-hidden="true"></span>
+          Penjelasan Lokasi Plat Nomor di Indonesia (TNKB)
+        </h2>
+        <p class="card-subtitle">Panduan struktur plat kendaraan bermotor dan daftar lengkap 59 kode wilayah resmi seluruh kepulauan Indonesia.</p>
+      </div>
+      <span class="section-badge-id">Khusus Wilayah Indonesia</span>
+    </div>
+
+    <div class="card-body">
+      <!-- Plate Anatomy -->
+      <div class="anatomy-wrap">
+        <div>
+          <div class="anatomy-plate-demo" aria-label="Contoh struktur plat nomor Indonesia B 2905 KIM 09 27">
+            <div class="anatomy-main">
+              <span class="seg-prefix">B</span>
+              <span class="seg-num">2905</span>
+              <span class="seg-suffix">KIM</span>
+            </div>
+            <div class="anatomy-exp">09 · 27</div>
+          </div>
+          <div class="anatomy-caption">Contoh struktur Tanda Nomor Kendaraan Bermotor (TNKB) Indonesia</div>
+        </div>
+
+        <div class="anatomy-points">
+          <div class="anatomy-point">
+            <b><span class="dot-c" style="background:#0284c7"></span> 1. Kode Wilayah (1–2 Huruf)</b>
+            <p>Menunjukkan asal provinsi atau eks-karesidenan tempat kendaraan terdaftar di Indonesia (contoh: <b>B</b> = Jabodetabek, <b>D</b> = Bandung Raya, <b>BE</b> = Lampung, <b>DK</b> = Bali).</p>
+          </div>
+          <div class="anatomy-point">
+            <b><span class="dot-c" style="background:#475569"></span> 2. Nomor Registrasi (1–4 Angka)</b>
+            <p>Nomor urut kendaraan (1–9999) yang umumnya dikelompokkan berdasarkan jenis kendaraan (mobil penumpang, sepeda motor, bus, atau kendaraan barang).</p>
+          </div>
+          <div class="anatomy-point">
+            <b><span class="dot-c" style="background:#059669"></span> 3. Kode Seri Belakang (1–3 Huruf)</b>
+            <p>Huruf pertama seri sering menandakan sub-wilayah/Samsat kota atau kabupaten (mis. pada plat <b>B</b>: <b>P</b>=Jakpus, <b>S</b>=Jaksel, <b>K</b>=Kota Bekasi, <b>E</b>=Depok).</p>
+          </div>
+          <div class="anatomy-point">
+            <b><span class="dot-c" style="background:#d97706"></span> 4. Masa Berlaku (Bulan · Tahun)</b>
+            <p>Terletak di baris bawah plat dengan format <b>BB·TT</b> (mis. <b>09·27</b> berarti berlaku sampai September 2027, masa berlaku TNKB 5 tahun).</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Color Legend -->
+      <div class="color-legend">
+        <strong>Warna Dasar TNKB Indonesia:</strong>
+        <span class="color-legend-item"><span class="swatch" style="background:#fff"></span>/<span class="swatch" style="background:#111827"></span> Putih / Hitam: Kendaraan Pribadi</span>
+        <span class="color-legend-item"><span class="swatch" style="background:#facc15"></span> Kuning: Angkutan Umum</span>
+        <span class="color-legend-item"><span class="swatch" style="background:#dc2626"></span> Merah: Instansi Pemerintah</span>
+        <span class="color-legend-item"><span class="swatch" style="background:#16a34a"></span> Hijau: Kawasan Perdagangan Bebas (FTZ, mis. Batam)</span>
+      </div>
+
+      <!-- 6 Island Summary Cards -->
+      <div class="island-grid" id="islandGrid"></div>
+
+      <!-- Search & Filters -->
+      <div class="dir-controls">
+        <div class="search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="regionSearch" type="search" placeholder="Cari kode plat, kota, atau provinsi di Indonesia (contoh: BE, Bandung, Bali, Makassar)...">
+        </div>
+        <div class="filter-pills" id="filterPills"></div>
+      </div>
+
+      <!-- Region Cards Grid -->
+      <div class="region-grid" id="regionGrid"></div>
+
+      <div class="dir-footer">
+        <span id="dirCountInfo">Menampilkan 59 dari 59 kode wilayah resmi Indonesia.</span>
+        <span>Catatan: Kode wilayah yang cocok dengan hasil deteksi foto/video akan otomatis ditandai warna hijau.</span>
+      </div>
+    </div>
+  </section>
 </main>
 
 <script>
-const $ = id => document.getElementById(id);
-const post = (u, body) => fetch(u, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
-const plateHtml = p => `<div class="plate"><b>${p.plate || "?"}</b>${p.expiry ? `<span>${p.expiry}</span>` : ""}</div>`;
-const showPlates = list => $("plates").innerHTML = list.length ? list.map(plateHtml).join("") : '<p class="empty">Belum ada plat terdeteksi.</p>';
-let poll = null;
+const INDONESIA_REGIONS = [
+  // Sumatera
+  { kode:"BL", pulau:"Sumatera", provinsi:"Aceh", wilayah:"Provinsi Aceh", daerah:"Banda Aceh, Sabang, Lhokseumawe, Langsa, Subulussalam, Aceh Besar, Pidie, Bireuen, Aceh Utara, Aceh Barat, Aceh Tengah, Aceh Selatan, dll.", keterangan:"Kode TNKB resmi untuk seluruh kabupaten dan kota di Provinsi Aceh." },
+  { kode:"BB", pulau:"Sumatera", provinsi:"Sumatera Utara", wilayah:"Sumatera Utara (Bagian Barat)", daerah:"Sibolga, Padang Sidempuan, Gunungsitoli, Tapanuli Utara, Tapanuli Tengah, Tapanuli Selatan, Nias, Mandailing Natal, Humbang Hasundutan, Samosir, Padang Lawas.", keterangan:"Mencakup kawasan pesisir barat Sumatera Utara, Tapanuli, dan Kepulauan Nias." },
+  { kode:"BK", pulau:"Sumatera", provinsi:"Sumatera Utara", wilayah:"Sumatera Utara (Bagian Timur)", daerah:"Medan, Binjai, Tebing Tinggi, Pematangsiantar, Tanjungbalai, Deli Serdang, Serdang Bedagai, Langkat, Karo, Simalungun, Asahan, Batu Bara, Labuhanbatu.", keterangan:"Mencakup kawasan pesisir timur Sumatera Utara termasuk Kota Medan dan sekitarnya." },
+  { kode:"BA", pulau:"Sumatera", provinsi:"Sumatera Barat", wilayah:"Provinsi Sumatera Barat", daerah:"Padang, Bukittinggi, Payakumbuh, Pariaman, Padang Panjang, Sawahlunto, Solok, Agam, Tanah Datar, Pesisir Selatan, Pasaman, Kepulauan Mentawai.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Sumatera Barat." },
+  { kode:"BM", pulau:"Sumatera", provinsi:"Riau", wilayah:"Provinsi Riau", daerah:"Pekanbaru, Dumai, Kampar, Bengkalis, Siak, Pelalawan, Indragiri Hulu, Indragiri Hilir, Rokan Hulu, Rokan Hilir, Kuantan Singingi, Kepulauan Meranti.", keterangan:"Kode TNKB resmi untuk seluruh kabupaten dan kota di Provinsi Riau." },
+  { kode:"BH", pulau:"Sumatera", provinsi:"Jambi", wilayah:"Provinsi Jambi", daerah:"Kota Jambi, Sungai Penuh, Batanghari, Bungo, Kerinci, Merangin, Muaro Jambi, Sarolangun, Tanjung Jabung Barat, Tanjung Jabung Timur, Tebo.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Jambi." },
+  { kode:"BD", pulau:"Sumatera", provinsi:"Bengkulu", wilayah:"Provinsi Bengkulu", daerah:"Kota Bengkulu, Bengkulu Selatan, Bengkulu Tengah, Bengkulu Utara, Kaur, Kepahiang, Lebong, Mukomuko, Rejang Lebong, Seluma.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Bengkulu." },
+  { kode:"BP", pulau:"Sumatera", provinsi:"Kepulauan Riau", wilayah:"Provinsi Kepulauan Riau", daerah:"Batam, Tanjungpinang, Bintan, Karimun, Lingga, Natuna, Kepulauan Anambas.", keterangan:"Kode TNKB resmi Provinsi Kepulauan Riau (termasuk kawasan FTZ Batam)." },
+  { kode:"BG", pulau:"Sumatera", provinsi:"Sumatera Selatan", wilayah:"Provinsi Sumatera Selatan", daerah:"Palembang, Lubuklinggau, Pagar Alam, Prabumulih, Banyuasin, Muara Enim, Musi Banyuasin, Musi Rawas, Ogan Ilir, OKI, OKU, Lahat, PALI.", keterangan:"Kode TNKB resmi untuk seluruh kabupaten dan kota di Provinsi Sumatera Selatan." },
+  { kode:"BN", pulau:"Sumatera", provinsi:"Kepulauan Bangka Belitung", wilayah:"Kepulauan Bangka Belitung", daerah:"Pangkalpinang, Bangka, Bangka Barat, Bangka Selatan, Bangka Tengah, Belitung, Belitung Timur.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Kepulauan Bangka Belitung." },
+  { kode:"BE", pulau:"Sumatera", provinsi:"Lampung", wilayah:"Provinsi Lampung", daerah:"Bandar Lampung, Metro, Lampung Selatan, Lampung Tengah, Lampung Utara, Lampung Timur, Lampung Barat, Pesawaran, Pringsewu, Tanggamus, Tulang Bawang, Way Kanan, Mesuji, Pesisir Barat.", keterangan:"Kode TNKB resmi untuk seluruh kabupaten dan kota di Provinsi Lampung." },
+  // Jawa
+  { kode:"A", pulau:"Jawa", provinsi:"Banten", wilayah:"Banten (Eks Karesidenan Banten)", daerah:"Kota Serang, Kab. Serang, Kota Cilegon, Pandeglang, Lebak, sebagian Kab. Tangerang.", keterangan:"Mencakup wilayah Banten bagian barat dan selatan (eks Karesidenan Banten)." },
+  { kode:"B", pulau:"Jawa", provinsi:"DKI Jakarta, Banten & Jawa Barat", wilayah:"Jabodetabek (Polda Metro Jaya)", daerah:"DKI Jakarta (Pusat, Utara, Barat, Selatan, Timur), Kota & Kab. Tangerang, Tangerang Selatan, Kota Depok, Kota & Kab. Bekasi.", keterangan:"Wilayah hukum Polda Metro Jaya meliputi DKI Jakarta serta kota/kabupaten penyangga." },
+  { kode:"D", pulau:"Jawa", provinsi:"Jawa Barat", wilayah:"Bandung Raya", daerah:"Kota Bandung, Kabupaten Bandung, Kabupaten Bandung Barat, Kota Cimahi.", keterangan:"Mencakup kawasan metropolitan Bandung Raya di Provinsi Jawa Barat." },
+  { kode:"E", pulau:"Jawa", provinsi:"Jawa Barat", wilayah:"Cirebon / Ciayumajakuning", daerah:"Kota Cirebon, Kabupaten Cirebon, Indramayu, Majalengka, Kuningan.", keterangan:"Mencakup wilayah eks Karesidenan Cirebon di bagian timur laut Jawa Barat." },
+  { kode:"F", pulau:"Jawa", provinsi:"Jawa Barat", wilayah:"Bogor, Sukabumi & Cianjur", daerah:"Kota Bogor, Kabupaten Bogor, Kota Sukabumi, Kabupaten Sukabumi, Kabupaten Cianjur.", keterangan:"Mencakup wilayah eks Karesidenan Bogor di bagian barat daya Jawa Barat." },
+  { kode:"T", pulau:"Jawa", provinsi:"Jawa Barat", wilayah:"Purwakarta, Karawang & Subang", daerah:"Purwakarta, Karawang, Subang (serta sebagian kecil wilayah Bekasi).", keterangan:"Mencakup koridor industri dan pantura barat Jawa Barat (eks Karesidenan Karawang)." },
+  { kode:"Z", pulau:"Jawa", provinsi:"Jawa Barat", wilayah:"Priangan Timur & Sumedang", daerah:"Garut, Kota Tasikmalaya, Kab. Tasikmalaya, Ciamis, Kota Banjar, Pangandaran, Sumedang.", keterangan:"Mencakup wilayah Priangan Timur dan Sumedang di Provinsi Jawa Barat." },
+  { kode:"G", pulau:"Jawa", provinsi:"Jawa Tengah", wilayah:"Pekalongan Raya", daerah:"Kota Pekalongan, Kab. Pekalongan, Kota Tegal, Kab. Tegal, Brebes, Pemalang, Batang.", keterangan:"Mencakup wilayah pantura barat Jawa Tengah (eks Karesidenan Pekalongan)." },
+  { kode:"H", pulau:"Jawa", provinsi:"Jawa Tengah", wilayah:"Semarang Raya", daerah:"Kota Semarang, Kabupaten Semarang, Kota Salatiga, Kendal, Demak.", keterangan:"Mencakup wilayah eks Karesidenan Semarang di Jawa Tengah." },
+  { kode:"K", pulau:"Jawa", provinsi:"Jawa Tengah", wilayah:"Pati Raya / Muria", daerah:"Pati, Kudus, Jepara, Rembang, Blora, Grobogan.", keterangan:"Mencakup wilayah pantura timur Jawa Tengah (eks Karesidenan Pati)." },
+  { kode:"R", pulau:"Jawa", provinsi:"Jawa Tengah", wilayah:"Banyumas Raya", daerah:"Banyumas (Purwokerto), Cilacap, Purbalingga, Banjarnegara.", keterangan:"Mencakup wilayah eks Karesidenan Banyumas di barat daya Jawa Tengah." },
+  { kode:"AA", pulau:"Jawa", provinsi:"Jawa Tengah", wilayah:"Kedu Raya", daerah:"Kota Magelang, Kabupaten Magelang, Purworejo, Kebumen, Temanggung, Wonosobo.", keterangan:"Mencakup wilayah eks Karesidenan Kedu di bagian tengah-selatan Jawa Tengah." },
+  { kode:"AD", pulau:"Jawa", provinsi:"Jawa Tengah", wilayah:"Solo Raya / Surakarta", daerah:"Kota Surakarta (Solo), Sukoharjo, Boyolali, Sragen, Karanganyar, Wonogiri, Klaten.", keterangan:"Mencakup wilayah eks Karesidenan Surakarta di bagian tenggara Jawa Tengah." },
+  { kode:"AB", pulau:"Jawa", provinsi:"DI Yogyakarta", wilayah:"Daerah Istimewa Yogyakarta", daerah:"Kota Yogyakarta, Sleman, Bantul, Kulon Progo, Gunungkidul.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Daerah Istimewa Yogyakarta." },
+  { kode:"L", pulau:"Jawa", provinsi:"Jawa Timur", wilayah:"Kota Surabaya", daerah:"Seluruh wilayah administratif Kota Surabaya.", keterangan:"Kode khusus ibu kota Provinsi Jawa Timur (hanya untuk Kota Surabaya)." },
+  { kode:"W", pulau:"Jawa", provinsi:"Jawa Timur", wilayah:"Sidoarjo & Gresik", daerah:"Kabupaten Sidoarjo dan Kabupaten Gresik.", keterangan:"Mencakup kawasan penyangga utama Kota Surabaya di Jawa Timur." },
+  { kode:"N", pulau:"Jawa", provinsi:"Jawa Timur", wilayah:"Malang Raya & Pasuruan–Probolinggo", daerah:"Kota Malang, Kab. Malang, Kota Batu, Kota & Kab. Pasuruan, Kota & Kab. Probolinggo, Lumajang.", keterangan:"Mencakup eks Karesidenan Malang di Jawa Timur." },
+  { kode:"P", pulau:"Jawa", provinsi:"Jawa Timur", wilayah:"Besuki / Tapal Kuda Timur", daerah:"Banyuwangi, Jember, Bondowoso, Situbondo.", keterangan:"Mencakup ujung timur Pulau Jawa (eks Karesidenan Besuki)." },
+  { kode:"S", pulau:"Jawa", provinsi:"Jawa Timur", wilayah:"Bojonegoro & Mojokerto", daerah:"Bojonegoro, Tuban, Lamongan, Kota Mojokerto, Kab. Mojokerto, Jombang.", keterangan:"Mencakup wilayah eks Karesidenan Bojonegoro dan Mojokerto di Jawa Timur." },
+  { kode:"M", pulau:"Jawa", provinsi:"Jawa Timur", wilayah:"Pulau Madura", daerah:"Bangkalan, Sampang, Pamekasan, Sumenep.", keterangan:"Mencakup seluruh empat kabupaten di Pulau Madura, Jawa Timur." },
+  { kode:"AE", pulau:"Jawa", provinsi:"Jawa Timur", wilayah:"Madiun Raya", daerah:"Kota Madiun, Kabupaten Madiun, Ngawi, Magetan, Ponorogo, Pacitan.", keterangan:"Mencakup wilayah eks Karesidenan Madiun di bagian barat Jawa Timur." },
+  { kode:"AG", pulau:"Jawa", provinsi:"Jawa Timur", wilayah:"Kediri Raya", daerah:"Kota Kediri, Kabupaten Kediri, Kota Blitar, Kabupaten Blitar, Tulungagung, Nganjuk, Trenggalek.", keterangan:"Mencakup wilayah eks Karesidenan Kediri di Jawa Timur." },
+  // Bali & Nusa Tenggara
+  { kode:"DK", pulau:"Bali & Nusa Tenggara", provinsi:"Bali", wilayah:"Provinsi Bali", daerah:"Denpasar, Badung, Gianyar, Tabanan, Klungkung, Bangli, Karangasem, Buleleng, Jembrana.", keterangan:"Kode TNKB resmi untuk seluruh kabupaten dan kota di Pulau Bali." },
+  { kode:"DR", pulau:"Bali & Nusa Tenggara", provinsi:"Nusa Tenggara Barat", wilayah:"Pulau Lombok (NTB)", daerah:"Kota Mataram, Lombok Barat, Lombok Tengah, Lombok Timur, Lombok Utara.", keterangan:"Mencakup seluruh wilayah Pulau Lombok di Provinsi Nusa Tenggara Barat." },
+  { kode:"EA", pulau:"Bali & Nusa Tenggara", provinsi:"Nusa Tenggara Barat", wilayah:"Pulau Sumbawa (NTB)", daerah:"Sumbawa, Sumbawa Barat, Dompu, Kota Bima, Kabupaten Bima.", keterangan:"Mencakup seluruh wilayah Pulau Sumbawa di Provinsi Nusa Tenggara Barat." },
+  { kode:"DH", pulau:"Bali & Nusa Tenggara", provinsi:"Nusa Tenggara Timur", wilayah:"Pulau Timor, Rote & Sabu (NTT)", daerah:"Kota Kupang, Kab. Kupang, Timor Tengah Selatan, Timor Tengah Utara, Belu, Malaka, Rote Ndao, Sabu Raijua.", keterangan:"Mencakup Pulau Timor dan pulau-pulau sekitarnya di Provinsi NTT." },
+  { kode:"EB", pulau:"Bali & Nusa Tenggara", provinsi:"Nusa Tenggara Timur", wilayah:"Pulau Flores, Lembata & Alor (NTT)", daerah:"Ende, Sikka, Flores Timur, Lembata, Ngada, Nagekeo, Manggarai, Manggarai Barat, Manggarai Timur, Alor.", keterangan:"Mencakup gugusan Pulau Flores, Lembata, dan Alor di Provinsi NTT." },
+  { kode:"ED", pulau:"Bali & Nusa Tenggara", provinsi:"Nusa Tenggara Timur", wilayah:"Pulau Sumba (NTT)", daerah:"Sumba Timur, Sumba Barat, Sumba Tengah, Sumba Barat Daya.", keterangan:"Mencakup seluruh empat kabupaten di Pulau Sumba, Provinsi NTT." },
+  // Kalimantan
+  { kode:"KB", pulau:"Kalimantan", provinsi:"Kalimantan Barat", wilayah:"Provinsi Kalimantan Barat", daerah:"Pontianak, Singkawang, Kubu Raya, Mempawah, Sambas, Bengkayang, Landak, Sanggau, Sekadau, Sintang, Melawi, Kapuas Hulu, Ketapang, Kayong Utara.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Kalimantan Barat." },
+  { kode:"DA", pulau:"Kalimantan", provinsi:"Kalimantan Selatan", wilayah:"Provinsi Kalimantan Selatan", daerah:"Banjarmasin, Banjarbaru, Banjar, Barito Kuala, Tapin, Hulu Sungai Selatan/Tengah/Utara, Balangan, Tabalong, Tanah Laut, Tanah Bumbu, Kotabaru.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Kalimantan Selatan." },
+  { kode:"KH", pulau:"Kalimantan", provinsi:"Kalimantan Tengah", wilayah:"Provinsi Kalimantan Tengah", daerah:"Palangka Raya, Kotawaringin Barat, Kotawaringin Timur, Kapuas, Barito Selatan/Utara/Timur, Murung Raya, Gunung Mas, Pulang Pisau, Katingan, Seruyan, Lamandau, Sukamara.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Kalimantan Tengah." },
+  { kode:"KT", pulau:"Kalimantan", provinsi:"Kalimantan Timur", wilayah:"Provinsi Kalimantan Timur", daerah:"Samarinda, Balikpapan, Bontang, Kutai Kartanegara, Kutai Barat, Kutai Timur, Paser, Penajam Paser Utara, Berau, Mahakam Ulu.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Kalimantan Timur." },
+  { kode:"KU", pulau:"Kalimantan", provinsi:"Kalimantan Utara", wilayah:"Provinsi Kalimantan Utara", daerah:"Kota Tarakan, Bulungan, Malinau, Nunukan, Tana Tidung.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Kalimantan Utara." },
+  // Sulawesi
+  { kode:"DB", pulau:"Sulawesi", provinsi:"Sulawesi Utara", wilayah:"Sulawesi Utara (Daratan)", daerah:"Manado, Bitung, Tomohon, Kotamobagu, Minahasa, Minahasa Utara/Selatan/Tenggara, Bolaang Mongondow Raya.", keterangan:"Mencakup wilayah daratan Provinsi Sulawesi Utara." },
+  { kode:"DL", pulau:"Sulawesi", provinsi:"Sulawesi Utara", wilayah:"Kepulauan Sulawesi Utara", daerah:"Kepulauan Sangihe, Kepulauan Talaud, Kepulauan Siau Tagulandang Biaro (Sitaro).", keterangan:"Mencakup wilayah kepulauan di utara Provinsi Sulawesi Utara." },
+  { kode:"DM", pulau:"Sulawesi", provinsi:"Gorontalo", wilayah:"Provinsi Gorontalo", daerah:"Kota Gorontalo, Kab. Gorontalo, Bone Bolango, Boalemo, Pohuwato, Gorontalo Utara.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Gorontalo." },
+  { kode:"DN", pulau:"Sulawesi", provinsi:"Sulawesi Tengah", wilayah:"Provinsi Sulawesi Tengah", daerah:"Palu, Donggala, Sigi, Parigi Moutong, Poso, Tojo Una-Una, Tolitoli, Buol, Banggai, Banggai Kepulauan, Banggai Laut, Morowali, Morowali Utara.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Sulawesi Tengah." },
+  { kode:"DC", pulau:"Sulawesi", provinsi:"Sulawesi Barat", wilayah:"Provinsi Sulawesi Barat", daerah:"Mamuju, Majene, Polewali Mandar, Mamasa, Pasangkayu, Mamuju Tengah.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Sulawesi Barat." },
+  { kode:"DD", pulau:"Sulawesi", provinsi:"Sulawesi Selatan", wilayah:"Sulawesi Selatan (Bagian Selatan)", daerah:"Makassar, Gowa, Takalar, Jeneponto, Bantaeng, Bulukumba, Kepulauan Selayar, Maros, Pangkep.", keterangan:"Mencakup Kota Makassar dan kabupaten bagian selatan Provinsi Sulawesi Selatan." },
+  { kode:"DP", pulau:"Sulawesi", provinsi:"Sulawesi Selatan", wilayah:"Sulawesi Selatan (Bagian Utara)", daerah:"Parepare, Palopo, Barru, Sidrap, Pinrang, Enrekang, Tana Toraja, Toraja Utara, Luwu, Luwu Utara, Luwu Timur.", keterangan:"Mencakup kawasan Luwu Raya, Toraja, dan Parepare di Sulawesi Selatan." },
+  { kode:"DW", pulau:"Sulawesi", provinsi:"Sulawesi Selatan", wilayah:"Sulawesi Selatan (Bagian Tengah/Timur)", daerah:"Bone, Soppeng, Wajo, Sinjai.", keterangan:"Mencakup wilayah Bosowasi (Bone, Soppeng, Wajo, Sinjai) di Sulawesi Selatan." },
+  { kode:"DT", pulau:"Sulawesi", provinsi:"Sulawesi Tenggara", wilayah:"Provinsi Sulawesi Tenggara", daerah:"Kendari, Baubau, Konawe, Konawe Selatan/Utara/Kepulauan, Kolaka, Kolaka Utara/Timur, Bombana, Muna, Muna Barat, Buton Raya, Wakatobi.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Sulawesi Tenggara." },
+  // Maluku & Papua
+  { kode:"DE", pulau:"Maluku & Papua", provinsi:"Maluku", wilayah:"Provinsi Maluku", daerah:"Ambon, Tual, Maluku Tengah, Maluku Tenggara, Buru, Buru Selatan, Seram Bagian Barat/Timur, Kepulauan Tanimbar, Maluku Barat Daya, Kepulauan Aru.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Maluku." },
+  { kode:"DG", pulau:"Maluku & Papua", provinsi:"Maluku Utara", wilayah:"Provinsi Maluku Utara", daerah:"Ternate, Tidore Kepulauan, Halmahera Barat/Tengah/Utara/Selatan/Timur, Kepulauan Sula, Pulau Morotai, Pulau Taliabu.", keterangan:"Kode TNKB resmi untuk seluruh wilayah Provinsi Maluku Utara." },
+  { kode:"PA", pulau:"Maluku & Papua", provinsi:"Papua", wilayah:"Provinsi Papua (dan wilayah pemekaran)", daerah:"Kota & Kab. Jayapura, Biak Numfor, Kepulauan Yapen, Keerom, Sarmi, Waropen, Supiori, Mamberamo Raya, serta wilayah pemekaran Papua Tengah/Selatan/Pegunungan.", keterangan:"Kode TNKB resmi wilayah Papua (menggantikan kode lama DS)." },
+  { kode:"PB", pulau:"Maluku & Papua", provinsi:"Papua Barat & Papua Barat Daya", wilayah:"Papua Barat & Papua Barat Daya", daerah:"Manokwari, Kota & Kab. Sorong, Fakfak, Kaimana, Teluk Bintuni, Teluk Wondama, Raja Ampat, Tambrauw, Maybrat, Sorong Selatan, Manokwari Selatan, Pegunungan Arfak.", keterangan:"Kode TNKB resmi wilayah Papua Barat dan Papua Barat Daya." },
+  { kode:"PG", pulau:"Maluku & Papua", provinsi:"Papua Pegunungan", wilayah:"Provinsi Papua Pegunungan", daerah:"Jayawijaya (Wamena), Lanny Jaya, Mamberamo Tengah, Nduga, Pegunungan Bintang, Tolikara, Yahukimo, Yalimo.", keterangan:"Kode wilayah pemekaran Provinsi Papua Pegunungan." },
+  { kode:"DS", pulau:"Maluku & Papua", provinsi:"Papua & Papua Barat (Kode Lama)", wilayah:"Papua & Papua Barat (Kode Lama)", daerah:"Eks kode wilayah seluruh Papua dan Papua Barat sebelum diperbarui menjadi PA dan PB.", keterangan:"Kode lama wilayah Papua yang masih dapat dijumpai pada sebagian kendaraan." }
+];
 
-function show(mode){            // "feed" | "shot" | "none"
-  $("feed").hidden = mode !== "feed";
-  $("shot").hidden = mode !== "shot";
-  $("hint").hidden = mode !== "none";
+const ISLAND_ORDER = [
+  "Sumatera",
+  "Jawa",
+  "Bali & Nusa Tenggara",
+  "Kalimantan",
+  "Sulawesi",
+  "Maluku & Papua"
+];
+
+const REGION_MAP = Object.fromEntries(INDONESIA_REGIONS.map(r => [r.kode, r]));
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+
+let currentMode = "image"; // "image" | "video"
+let selectedFile = null;
+let pollTimer = null;
+let detectedPlates = [];
+let activeIslandFilter = "ALL"; // "ALL" | "DETECTED" | <island>
+let searchQuery = "";
+
+function formatBytes(bytes) {
+  if (!bytes && bytes !== 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 
-$("kind").onchange = () => {
-  const k = $("kind").value;
-  $("urlBox").hidden = k !== "youtube";
-  $("fileBox").hidden = k !== "image";
-};
+function setStatus(text, tone = "idle") {
+  $("statusText").textContent = text;
+  const pill = $("statusPill");
+  pill.className = "status-pill" + (tone === "busy" ? " is-busy" : tone === "ok" ? " is-ok" : tone === "err" ? " is-err" : "");
+}
 
-$("go").onclick = async () => {
-  $("err").textContent = "";
-  const kind = $("kind").value;
-  if (kind === "image") {
-    const f = $("file").files[0];
-    if (!f) { $("err").textContent = "Pilih file gambar dulu."; return; }
-    clearInterval(poll); $("feed").removeAttribute("src");
-    $("stat").textContent = "Memproses gambar...";
-    const fd = new FormData(); fd.append("file", f);
-    const r = await fetch("/upload", {method:"POST", body:fd});
-    const d = await r.json();
-    if (!r.ok) { $("err").textContent = d.error; $("stat").textContent = ""; return; }
-    $("shot").src = d.image; show("shot"); showPlates(d.plates);
-    $("stat").textContent = `${d.plates.length} plat terdeteksi`;
+function showError(msg) {
+  const box = $("errBox");
+  if (!msg) {
+    box.hidden = true;
+    box.textContent = "";
+  } else {
+    box.hidden = false;
+    box.textContent = msg;
+  }
+}
+
+function showStage(mode, badgeText = "") {
+  $("feedImg").hidden = mode !== "feed";
+  $("shotImg").hidden = mode !== "shot";
+  $("stageEmpty").hidden = mode !== "none";
+  const badge = $("stageBadge");
+  if (mode === "none" || !badgeText) {
+    badge.hidden = true;
+  } else {
+    badge.hidden = false;
+    badge.textContent = badgeText;
+  }
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  $("tabImage").classList.toggle("active", mode === "image");
+  $("tabVideo").classList.toggle("active", mode === "video");
+  $("tabImage").setAttribute("aria-selected", String(mode === "image"));
+  $("tabVideo").setAttribute("aria-selected", String(mode === "video"));
+
+  selectedFile = null;
+  $("fileInput").value = "";
+  $("fileSelected").hidden = true;
+  showError("");
+
+  if (mode === "image") {
+    $("fileInput").accept = "image/*";
+    $("dropTitle").textContent = "Klik atau seret foto plat kendaraan ke sini";
+    $("dropDesc").textContent = "Format didukung: JPG, JPEG, PNG, WEBP";
+    $("btnStartLabel").textContent = "Mulai Deteksi Foto";
+    $("kpiMode").textContent = "Upload Foto";
+    $("kpiModeSub").textContent = "Analisis gambar statis (akurasi tinggi)";
+  } else {
+    $("fileInput").accept = "video/mp4,video/x-msvideo,video/quicktime,video/x-matroska,video/webm,.mp4,.avi,.mov,.mkv,.webm";
+    $("dropTitle").textContent = "Klik atau seret video rekaman kendaraan ke sini";
+    $("dropDesc").textContent = "Format didukung: MP4, AVI, MOV, MKV, WEBM (maks. 250 MB)";
+    $("btnStartLabel").textContent = "Mulai Deteksi Video";
+    $("kpiMode").textContent = "Upload Video";
+    $("kpiModeSub").textContent = "Deteksi & pelacakan frame-by-frame";
+  }
+}
+
+function setSelectedFile(file) {
+  selectedFile = file || null;
+  showError("");
+  if (selectedFile) {
+    $("fileSelectedName").textContent = `${selectedFile.name} (${formatBytes(selectedFile.size)})`;
+    $("fileSelected").hidden = false;
+  } else {
+    $("fileSelected").hidden = true;
+  }
+}
+
+function resolveLocation(item) {
+  if (item.location && item.location.wilayah) return item.location;
+  const raw = (item.plate || "").trim().toUpperCase();
+  const prefix = raw.split(/\s+/)[0] || "";
+  if (REGION_MAP[prefix]) {
+    return { ...REGION_MAP[prefix], sub_wilayah: null, is_special: false };
+  }
+  return {
+    kode: prefix || "?",
+    pulau: "Indonesia",
+    provinsi: "Tidak diketahui",
+    wilayah: "Wilayah belum teridentifikasi",
+    daerah: "-",
+    sub_wilayah: null,
+    keterangan: "Kode awalan plat tidak cocok dengan daftar kode wilayah resmi Indonesia.",
+    is_special: false
+  };
+}
+
+function updateDashboardMetrics(plates, meta = {}) {
+  detectedPlates = plates || [];
+  $("kpiCount").textContent = String(detectedPlates.length);
+  $("resultCountBadge").textContent = `${detectedPlates.length} plat`;
+
+  if (meta.countSub) {
+    $("kpiCountSub").textContent = meta.countSub;
+  } else if (detectedPlates.length === 0) {
+    $("kpiCountSub").textContent = meta.sourceLabel || "Belum ada plat terdeteksi";
+  } else {
+    $("kpiCountSub").textContent = meta.sourceLabel || "Plat berhasil dibaca & diverifikasi";
+  }
+
+  // Unique Indonesian regions
+  const regionCodes = [];
+  const regionLabels = [];
+  const islandCounts = {};
+  let confSum = 0;
+  let confN = 0;
+
+  for (const p of detectedPlates) {
+    const loc = resolveLocation(p);
+    if (loc.kode && loc.kode !== "?" && loc.kode !== "-" && !regionCodes.includes(loc.kode)) {
+      regionCodes.push(loc.kode);
+      regionLabels.push(`${loc.kode} (${loc.provinsi})`);
+    }
+    if (loc.pulau) {
+      islandCounts[loc.pulau] = (islandCounts[loc.pulau] || 0) + 1;
+    }
+    if (typeof p.conf === "number" && p.conf > 0) {
+      confSum += p.conf;
+      confN += 1;
+    }
+  }
+
+  $("kpiRegions").textContent = `${regionCodes.length} Wilayah`;
+  $("kpiRegionsSub").textContent = regionLabels.length
+    ? regionLabels.join(", ")
+    : "Belum ada wilayah Indonesia teridentifikasi";
+
+  if (confN > 0) {
+    const avg = Math.round((confSum / confN) * 100);
+    $("kpiConf").textContent = `${avg}%`;
+    $("kpiConfSub").textContent = `Rata-rata dari ${confN} deteksi plat`;
+  } else {
+    $("kpiConf").textContent = "—";
+    $("kpiConfSub").textContent = "Tingkat keyakinan deteksi YOLO";
+  }
+
+  if (meta.modeSub) {
+    $("kpiModeSub").textContent = meta.modeSub;
+  }
+
+  // Render island mini-summary in results panel
+  const summaryBar = $("islandSummaryBar");
+  const entries = Object.entries(islandCounts);
+  if (entries.length) {
+    summaryBar.hidden = false;
+    summaryBar.innerHTML = entries
+      .map(([island, n]) => `<span class="mini-chip">${esc(island)}: ${n} plat</span>`)
+      .join("");
+  } else {
+    summaryBar.hidden = true;
+    summaryBar.innerHTML = "";
+  }
+
+  renderResultsList(detectedPlates, meta.emptyMessage);
+  renderIslandCards();
+  renderFilterPills();
+  renderRegionDirectory();
+}
+
+function renderResultsList(plates, emptyMsg) {
+  const container = $("resultsList");
+  if (!plates.length) {
+    container.innerHTML = `
+      <div class="result-empty">
+        <strong>${esc(emptyMsg || "Belum ada plat terdeteksi")}</strong>
+        Unggah foto atau video kendaraan Indonesia untuk melihat nomor plat, masa berlaku, dan penjelasan lokasi wilayahnya.
+      </div>`;
     return;
   }
-  const r = await post("/source", {kind, url:$("url").value});
-  if (!r.ok) { $("err").textContent = (await r.json()).error; return; }
-  show("feed"); $("feed").src = "/video_feed?" + Date.now();
-  clearInterval(poll);
-  poll = setInterval(async () => {
-    const s = await (await fetch("/status")).json();
-    $("stat").textContent = `${s.msg} · ${s.fps} FPS`;
-    showPlates(s.plate ? [s] : []);
-  }, 700);
+
+  container.innerHTML = plates.map(p => {
+    const loc = resolveLocation(p);
+    const confPct = typeof p.conf === "number" && p.conf > 0 ? `${Math.round(p.conf * 100)}%` : null;
+    const hasDirCode = Boolean(REGION_MAP[loc.kode]);
+    const expDisplay = p.expiry ? esc(p.expiry).replace("-", " · ") : "";
+
+    return `
+      <article class="plate-card">
+        <div class="plate-top">
+          <div class="tnkb ${loc.is_special ? "is-special" : ""}">
+            <span class="tnkb-num">${esc(p.plate || "?")}</span>
+            ${p.expiry ? `<span class="tnkb-exp">${expDisplay}</span>` : ""}
+          </div>
+          <div class="plate-badges">
+            <span class="badge badge-code">Kode ${esc(loc.kode)}</span>
+            ${confPct ? `<span class="badge badge-conf">Confidence ${confPct}</span>` : ""}
+            ${p.hits && p.hits > 1 ? `<span class="badge badge-hits">Terbaca ${p.hits} frame</span>` : ""}
+          </div>
+        </div>
+
+        <div class="loc-box">
+          <div class="loc-title">
+            <span>${esc(loc.wilayah)}</span>
+            <span class="badge badge-island">${esc(loc.pulau)}</span>
+          </div>
+          <div class="loc-grid">
+            <span class="loc-k">Provinsi</span>
+            <span class="loc-v">${esc(loc.provinsi)}</span>
+            <span class="loc-k">Cakupan</span>
+            <span class="loc-v">${esc(loc.daerah)}</span>
+            ${loc.sub_wilayah ? `
+              <span class="loc-k">Sub-Wilayah</span>
+              <span class="loc-v"><strong>${esc(loc.sub_wilayah)}</strong> (berdasarkan huruf awal seri)</span>
+            ` : ""}
+            ${p.expiry ? `
+              <span class="loc-k">Masa Berlaku</span>
+              <span class="loc-v">${esc(p.expiry_label || p.expiry)} (${esc(p.expiry)})</span>
+            ` : ""}
+          </div>
+          <p class="loc-note">${esc(loc.keterangan)}</p>
+          ${hasDirCode ? `<button type="button" class="loc-jump" data-jump-code="${esc(loc.kode)}">Lihat kode ${esc(loc.kode)} di Direktori Indonesia ↓</button>` : ""}
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+function getDetectedCodeSet() {
+  const set = new Set();
+  for (const p of detectedPlates) {
+    const loc = resolveLocation(p);
+    if (loc.kode && REGION_MAP[loc.kode]) set.add(loc.kode);
+  }
+  return set;
+}
+
+function getDetectedIslandCounts() {
+  const counts = {};
+  for (const p of detectedPlates) {
+    const loc = resolveLocation(p);
+    if (loc.pulau) counts[loc.pulau] = (counts[loc.pulau] || 0) + 1;
+  }
+  return counts;
+}
+
+function renderIslandCards() {
+  const hitCounts = getDetectedIslandCounts();
+  $("islandGrid").innerHTML = ISLAND_ORDER.map(island => {
+    const items = INDONESIA_REGIONS.filter(r => r.pulau === island);
+    const samples = items.slice(0, 5).map(r => r.kode).join(", ") + (items.length > 5 ? ", ..." : "");
+    const hits = hitCounts[island] || 0;
+    const isActive = activeIslandFilter === island;
+    return `
+      <button type="button" class="island-card ${isActive ? "active" : ""}" data-island="${esc(island)}">
+        <div class="island-card-top">
+          <span class="island-name">${esc(island)}</span>
+          <span class="island-count">${items.length} kode</span>
+        </div>
+        <span class="island-samples">${esc(samples)}</span>
+        ${hits > 0 ? `<span class="island-hit-badge">${hits} plat terdeteksi</span>` : ""}
+      </button>
+    `;
+  }).join("");
+}
+
+function renderFilterPills() {
+  const detectedCodes = getDetectedCodeSet();
+  const pills = [
+    { id: "ALL", label: `Semua (${INDONESIA_REGIONS.length})` },
+    ...(detectedCodes.size > 0 ? [{ id: "DETECTED", label: `Terdeteksi (${detectedCodes.size})`, extra: "detected-only" }] : []),
+    ...ISLAND_ORDER.map(isl => ({ id: isl, label: isl }))
+  ];
+  if (activeIslandFilter === "DETECTED" && detectedCodes.size === 0) {
+    activeIslandFilter = "ALL";
+  }
+  $("filterPills").innerHTML = pills.map(p => `
+    <button type="button" class="filter-pill ${p.extra || ""} ${activeIslandFilter === p.id ? "active" : ""}" data-filter="${esc(p.id)}">
+      ${esc(p.label)}
+    </button>
+  `).join("");
+}
+
+function renderRegionDirectory() {
+  const detectedCodes = getDetectedCodeSet();
+  const q = searchQuery.trim().toLowerCase();
+
+  let list = INDONESIA_REGIONS.filter(r => {
+    if (activeIslandFilter === "DETECTED" && !detectedCodes.has(r.kode)) return false;
+    if (activeIslandFilter !== "ALL" && activeIslandFilter !== "DETECTED" && r.pulau !== activeIslandFilter) return false;
+    if (!q) return true;
+    return (
+      r.kode.toLowerCase().includes(q) ||
+      r.wilayah.toLowerCase().includes(q) ||
+      r.provinsi.toLowerCase().includes(q) ||
+      r.pulau.toLowerCase().includes(q) ||
+      r.daerah.toLowerCase().includes(q)
+    );
+  });
+
+  // Sort detected codes to top when showing All without search
+  if (detectedCodes.size > 0 && !q) {
+    list = [...list].sort((a, b) => Number(detectedCodes.has(b.kode)) - Number(detectedCodes.has(a.kode)));
+  }
+
+  $("dirCountInfo").textContent = `Menampilkan ${list.length} dari ${INDONESIA_REGIONS.length} kode wilayah resmi Indonesia.`;
+
+  if (!list.length) {
+    $("regionGrid").innerHTML = `
+      <div class="result-empty" style="grid-column:1/-1">
+        <strong>Kode wilayah tidak ditemukan</strong>
+        Coba kata kunci lain seperti nama kota (Bandung, Surabaya, Medan, Makassar) atau kode huruf (B, D, BE, DK).
+      </div>`;
+    return;
+  }
+
+  $("regionGrid").innerHTML = list.map(r => {
+    const isHit = detectedCodes.has(r.kode);
+    return `
+      <article class="region-card ${isHit ? "is-detected" : ""}" id="reg-${esc(r.kode)}">
+        <div class="region-head">
+          <div class="region-code-group">
+            <span class="code-tag">${esc(r.kode)}</span>
+            <div>
+              <div class="region-wilayah">${esc(r.wilayah)}</div>
+              <div class="region-prov">${esc(r.provinsi)} · ${esc(r.pulau)}</div>
+            </div>
+          </div>
+          ${isHit ? `<span class="badge badge-conf">Terdeteksi</span>` : ""}
+        </div>
+        <div class="region-daerah"><strong>Cakupan:</strong> ${esc(r.daerah)}</div>
+        <div class="region-ket">${esc(r.keterangan)}</div>
+      </article>
+    `;
+  }).join("");
+}
+
+function jumpToRegionCode(code) {
+  activeIslandFilter = "ALL";
+  searchQuery = "";
+  $("regionSearch").value = "";
+  renderIslandCards();
+  renderFilterPills();
+  renderRegionDirectory();
+  const el = document.getElementById("reg-" + code);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.remove("is-flash");
+    void el.offsetWidth;
+    el.classList.add("is-flash");
+  }
+}
+
+async function stopActiveVideo(silent = false) {
+  clearInterval(pollTimer);
+  pollTimer = null;
+  $("btnStop").hidden = true;
+  $("btnStart").disabled = false;
+  $("btnStartLabel").textContent = currentMode === "image" ? "Mulai Deteksi Foto" : "Mulai Deteksi Video";
+  try {
+    await fetch("/stop", { method: "POST" });
+  } catch (_) {}
+  if (!silent) {
+    $("feedImg").removeAttribute("src");
+    setStatus("Dihentikan", "idle");
+    $("vidMetaTitle").textContent = "Pemrosesan video dihentikan";
+  }
+}
+
+async function runImageUpload() {
+  if (!selectedFile) {
+    showError("Pilih file foto terlebih dahulu sebelum memulai deteksi.");
+    return;
+  }
+  await stopActiveVideo(true);
+  $("videoProgress").hidden = true;
+  showError("");
+  $("btnStart").disabled = true;
+  $("btnStartLabel").innerHTML = `<span class="spinner"></span> Memproses Foto...`;
+  setStatus("Memproses foto...", "busy");
+
+  try {
+    const fd = new FormData();
+    fd.append("file", selectedFile);
+    const res = await fetch("/upload", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) {
+      showError(data.error || "Gagal memproses foto.");
+      setStatus("Gagal memproses", "err");
+      return;
+    }
+
+    $("shotImg").src = data.image;
+    showStage("shot", `FOTO · ${data.width}×${data.height}px`);
+    const count = (data.plates || []).length;
+    setStatus(count > 0 ? `Selesai · ${count} plat terdeteksi` : "Selesai · 0 plat terdeteksi", count > 0 ? "ok" : "idle");
+    $("resultSubtitle").textContent = `Hasil analisis foto "${selectedFile.name}" beserta lokasi wilayah Indonesia.`;
+    updateDashboardMetrics(data.plates || [], {
+      sourceLabel: `Hasil deteksi foto (${selectedFile.name})`,
+      modeSub: `Resolusi ${data.width} × ${data.height} px`,
+      emptyMessage: "Tidak ada plat Indonesia yang terbaca pada foto ini"
+    });
+  } catch (err) {
+    showError("Terjadi kesalahan koneksi ke server Flask.");
+    setStatus("Koneksi terputus", "err");
+  } finally {
+    $("btnStart").disabled = false;
+    $("btnStartLabel").textContent = "Mulai Deteksi Foto";
+  }
+}
+
+async function runVideoUpload() {
+  if (!selectedFile) {
+    showError("Pilih file video terlebih dahulu sebelum memulai deteksi.");
+    return;
+  }
+  await stopActiveVideo(true);
+  showError("");
+  $("btnStart").disabled = true;
+  $("btnStartLabel").innerHTML = `<span class="spinner"></span> Mengunggah Video...`;
+  setStatus("Mengunggah video...", "busy");
+
+  try {
+    const fd = new FormData();
+    fd.append("file", selectedFile);
+    const res = await fetch("/upload_video", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) {
+      showError(data.error || "Gagal memproses file video.");
+      setStatus("Gagal mengunggah", "err");
+      $("btnStart").disabled = false;
+      $("btnStartLabel").textContent = "Mulai Deteksi Video";
+      return;
+    }
+
+    $("videoProgress").hidden = false;
+    $("vidMetaTitle").textContent = `Memproses: ${data.filename}`;
+    $("vidMetaStat").textContent = `0% · ${data.total_frames || "?"} frame`;
+    $("vidProgressFill").style.width = "0%";
+    $("btnStop").hidden = false;
+    $("btnStartLabel").innerHTML = `<span class="spinner"></span> Memproses Video...`;
+    $("resultSubtitle").textContent = `Akumulasi plat unik yang terdeteksi pada video "${data.filename}".`;
+
+    updateDashboardMetrics([], {
+      sourceLabel: `Memindai video ${data.filename}...`,
+      modeSub: `${data.width}×${data.height}px · ${data.fps} FPS asli`,
+      emptyMessage: "Sedang memindai video untuk mendeteksi plat..."
+    });
+
+    showStage("feed", "VIDEO BERJALAN");
+    $("feedImg").src = "/video_feed?t=" + Date.now();
+    setStatus("Memproses video...", "busy");
+
+    pollTimer = setInterval(async () => {
+      try {
+        const sr = await fetch("/status");
+        const s = await sr.json();
+        const prog = Math.max(0, Math.min(100, s.progress || 0));
+        $("vidProgressFill").style.width = `${prog}%`;
+        const frameTxt = s.total_frames > 0 ? `Frame ${s.frame_idx}/${s.total_frames}` : `Frame ${s.frame_idx}`;
+        $("vidMetaStat").textContent = `${prog}% · ${frameTxt} · ${s.fps} FPS`;
+
+        const list = (s.history && s.history.length) ? s.history : (s.plates || []);
+        updateDashboardMetrics(list, {
+          sourceLabel: s.done
+            ? `Selesai memindai video (${s.video_name || data.filename})`
+            : `Memindai video · ${frameTxt}`,
+          modeSub: `${prog}% · ${s.fps} FPS proses`,
+          emptyMessage: s.done
+            ? "Video selesai diproses — tidak ada plat terbaca"
+            : "Sedang memindai video untuk mendeteksi plat..."
+        });
+
+        if (s.done) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          $("btnStop").hidden = true;
+          $("btnStart").disabled = false;
+          $("btnStartLabel").textContent = "Mulai Deteksi Video";
+          $("vidMetaTitle").textContent = `Selesai: ${s.video_name || data.filename}`;
+          $("stageBadge").textContent = "VIDEO SELESAI";
+          setStatus(`Video selesai · ${list.length} plat unik`, list.length > 0 ? "ok" : "idle");
+        } else if (!s.running && (s.msg || "").startsWith("Gagal")) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          $("btnStop").hidden = true;
+          $("btnStart").disabled = false;
+          $("btnStartLabel").textContent = "Mulai Deteksi Video";
+          showError(s.msg);
+          setStatus("Gagal memproses video", "err");
+        } else {
+          setStatus(`Video ${prog}% · ${s.fps} FPS`, "busy");
+        }
+      } catch (_) {}
+    }, 650);
+  } catch (err) {
+    showError("Gagal menghubungi server saat mengunggah video.");
+    setStatus("Koneksi terputus", "err");
+    $("btnStart").disabled = false;
+    $("btnStartLabel").textContent = "Mulai Deteksi Video";
+  }
+}
+
+/* Event Wiring */
+$("tabImage").onclick = () => setMode("image");
+$("tabVideo").onclick = () => setMode("video");
+
+$("fileInput").onchange = e => {
+  const f = e.target.files[0];
+  if (f) setSelectedFile(f);
 };
 
-$("stop").onclick = async () => {
-  clearInterval(poll);
-  await post("/source", {kind:"stop"});
-  $("feed").removeAttribute("src");
-  show("none"); showPlates([]); $("stat").textContent = "Dihentikan";
+const dz = $("dropzone");
+["dragenter", "dragover"].forEach(ev => dz.addEventListener(ev, e => {
+  e.preventDefault();
+  dz.classList.add("dragover");
+}));
+["dragleave", "drop"].forEach(ev => dz.addEventListener(ev, e => {
+  e.preventDefault();
+  dz.classList.remove("dragover");
+}));
+dz.addEventListener("drop", e => {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  if (f.type.startsWith("video/") && currentMode !== "video") {
+    setMode("video");
+  } else if (f.type.startsWith("image/") && currentMode !== "image") {
+    setMode("image");
+  }
+  setSelectedFile(f);
+});
+
+$("btnStart").onclick = () => {
+  if (currentMode === "image") runImageUpload();
+  else runVideoUpload();
 };
+
+$("btnStop").onclick = () => stopActiveVideo(false);
+
+$("btnReset").onclick = async () => {
+  await stopActiveVideo(true);
+  selectedFile = null;
+  $("fileInput").value = "";
+  $("fileSelected").hidden = true;
+  $("videoProgress").hidden = true;
+  $("feedImg").removeAttribute("src");
+  $("shotImg").removeAttribute("src");
+  showStage("none");
+  showError("");
+  setStatus("Siap", "idle");
+  $("resultSubtitle").textContent = "Penjelasan otomatis kode wilayah Indonesia untuk setiap plat terbaca.";
+  updateDashboardMetrics([], {
+    sourceLabel: "Belum ada media diunggah",
+    modeSub: currentMode === "image" ? "Analisis gambar statis (akurasi tinggi)" : "Deteksi & pelacakan frame-by-frame"
+  });
+};
+
+$("resultsList").addEventListener("click", e => {
+  const btn = e.target.closest("[data-jump-code]");
+  if (btn) jumpToRegionCode(btn.dataset.jumpCode);
+});
+
+$("islandGrid").addEventListener("click", e => {
+  const card = e.target.closest("[data-island]");
+  if (!card) return;
+  const isl = card.dataset.island;
+  activeIslandFilter = activeIslandFilter === isl ? "ALL" : isl;
+  renderIslandCards();
+  renderFilterPills();
+  renderRegionDirectory();
+});
+
+$("filterPills").addEventListener("click", e => {
+  const pill = e.target.closest("[data-filter]");
+  if (!pill) return;
+  activeIslandFilter = pill.dataset.filter;
+  renderIslandCards();
+  renderFilterPills();
+  renderRegionDirectory();
+});
+
+$("regionSearch").addEventListener("input", e => {
+  searchQuery = e.target.value;
+  renderRegionDirectory();
+});
+
+/* Initial Render */
+setMode("image");
+showStage("none");
+renderIslandCards();
+renderFilterPills();
+renderRegionDirectory();
 </script>
 </body>
 </html>
